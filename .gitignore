@@ -1,0 +1,30 @@
+# Logs & temporary files
+*.log
+*.tmp
+*.b64
+*.old
+*.bak
+test.txt
+
+# Generated/extracted runtime scripts (unpacked on demand by UnRen batch scripts)
+decomp.cab
+decompiler/
+unrpyc.py
+rpatool.py
+altrpatool.py
+deobfuscate.py
+detect_renpy_version.py
+detect_rpa_ext.py
+wos_decrypt_all.py
+find_sl.py
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store

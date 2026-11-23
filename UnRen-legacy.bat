@@ -32,6 +32,14 @@ set "TEMPDIR=%~1"
 if "%~1" == "--norestart" set "TEMPDIR=%~2"
 if "%~1" == "--norelaunch" set "TEMPDIR=%~2"
 
+set "NEW_COLS=110"
+set "NEW_LINES=60"
+set /a "NEW_LINES_UP=%NEW_LINES%+5"
+if defined WT_SESSION if not "%~1" == "--norelaunch" if not "%~1" == "--norestart" (
+    wt.exe --size %NEW_COLS%,%NEW_LINES% "%SystemRoot%\System32\cmd.exe" /c ""%~f0" --norelaunch "%TEMPDIR%""
+    exit /b
+)
+
 
 setlocal enabledelayedexpansion
 :: DO NOT MODIFY BELOW THIS LINE unless you know what you're doing
@@ -109,30 +117,10 @@ if "%LOCALE%" == "fr-FR" if "%LNG%" == "zh" (
 
 call :CheckPowershell
 
-:: Use wmic for older system or PowerShell for newer ones to get date and time
-set "datetime="
-set "WMICEXE=%SystemRoot%\System32\wbem\wmic.exe"
-if exist "%WMICEXE%" (
-    for /f "skip=1 tokens=1" %%a in ('%WMICEXE% os get LocalDateTime') do (
-        set "datetime=%%a"
-        goto :dbreak
-    )
-) else (
-    for /f "delims=" %%a in ('%PWRSHELL% -NoProfile -Command "(Get-Date -Format \"yyyyMMddHHmmss\")"') do (
-         set "datetime=%%a"
-         goto :dbreak
-    )
-)
-:dbreak
-:: Parse the datetime string
-set year=%datetime:~0,4%
-set month=%datetime:~4,2%
-set day=%datetime:~6,2%
-set hour=%datetime:~8,2%
-set minute=%datetime:~10,2%
-set second=%datetime:~12,2%
-set formatted_date=%month%/%day%/%year:~2,2%
-set formatted_time=%hour%:%minute%:%second%
+:: Use built-in DATE and TIME variables for instant startup logging
+set "formatted_date=%DATE%"
+set "formatted_time=%TIME:~0,8%"
+set "formatted_time=!formatted_time: =0!"
 
 
 :: Start the Log
@@ -143,7 +131,8 @@ echo UnRen-%NAME%.bat %VERSION%, started on %formatted_date% at %formatted_time%
 
 :: Specific check for Windows 7, as it does not support ANSI colors by default.
 ::If Ansicon is not installed, display a warning message and exit the script.
-for /f "tokens=4-5 delims=. " %%i in ('ver') do set OSVERS=%%i.%%j
+set "OSVERS=10.0"
+if not exist "%SystemRoot%\System32\curl.exe" for /f "tokens=4-5 delims=. " %%i in ('ver') do set OSVERS=%%i.%%j
 if "%OSVERS%" == "6.1" (
     if exist "%SystemRoot%\ansicon.exe" (
         "%SystemRoot%\ansicon.exe" -i %DEBUGREDIR%
@@ -188,6 +177,7 @@ if "%OSVERS%" == "6.1" (
 :: Definition of reusable texts
 :: language dependent here, defined for each supported language.
 :: The script will use the appropriate one based on the detected or selected language.
+(
 set "ANYKEY.en=Press any key to exit"
 set "ANYKEY.fr=Appuyez sur une touche pour quitter"
 set "ANYKEY.es=Presione cualquier tecla para salir"
@@ -347,47 +337,32 @@ set "UNIT.it=byte"
 set "UNIT.de=Bytes"
 set "UNIT.ru=байт"
 set "UNIT.zh=字节"
+)
 :: End of reusable texts
 
 
-:: Check if it's launched with Windows Terminal, and relaunch with correct size if not
-set "NEW_COLS=110"
-set "NEW_LINES=60"
-set /a "NEW_LINES_UP=%NEW_LINES%+5"
-if defined WT_SESSION if not "%~1" == "--norelaunch" if not "%~1" == "--norestart" (
-    REM To avoid infinite loop in case of wrong relaunch argument, we check if the second argument is --norelaunch and skip the relaunch if it's the case.
-    for /f "delims=" %%A in ('%SYSTEMROOT%\System32\where wt.exe') do set WT_PATH=%%A
-    wt.exe --size %NEW_COLS%,%NEW_LINES% "%SystemRoot%\System32\cmd.exe" /c "%~f0" --norelaunch
-    REM start "%SCRIPTNAME%" "%SystemRoot%\System32\cmd.exe" /c ""%~0" --norelaunch""
-    exit /b
-)
+:: Window size variables already initialized above
 
 if not defined WT_SESSION (
-    REM Set the cmd screen size with backup of old settings
+    REM Set the cmd screen size with backup of old settings (pure batch numeric check)
     set "count=0"
     for /f "tokens=*" %%A in ('"%SystemRoot%\System32\mode.com" con') do (
-        REM Split the line into tokens
         for %%B in (%%A) do (
-            set "val=%%B"
-            REM Check if it's a number
-            echo !val! |  "%SystemRoot%\System32\findstr.exe" /r "[0-9][0-9]" >nul
-            if !errorlevel! EQU 0 (
+            set "num="
+            set /a "num=%%B" 2>nul
+            if "!num!" == "%%B" if !num! GEQ 10 (
                 set /a count+=1
-                if !count! EQU 1 (
-                    set "ORIG_LINES=!val!"
-                )
-                if !count! EQU 2 (
-                    set "ORIG_COLS=!val!"
-                )
+                if !count! EQU 1 set "ORIG_LINES=!num!"
+                if !count! EQU 2 set "ORIG_COLS=!num!"
             )
         )
     )
-    %SystemRoot%\System32\mode.com con: cols=%NEW_COLS% lines=%NEW_LINES_UP% %DEBUGREDIR%
     %SystemRoot%\System32\mode.com con: cols=%NEW_COLS% lines=%NEW_LINES% %DEBUGREDIR%
 )
 
 :: Run only one time
 :thanks
+(
 set "thanks1.en=A font must be installed to display the script correctly."
 set "thanks1.fr=Une police doit être installée pour afficher correctement le script."
 set "thanks1.es=Se debe instalar una fuente para mostrar correctamente el script."
@@ -411,6 +386,7 @@ set "thanks3.it=Font installato, si prega di riavviare lo script."
 set "thanks3.de=Schriftart installiert, bitte starten Sie das Skript neu."
 set "thanks3.ru=Шрифт установлен, пожалуйста, перезапустите скрипт."
 set "thanks3.zh=字体已安装，请重新启动脚本。"
+)
 
 ::Force the Thanks dsplay for debug.
 ::%REGEXE% delete "HKCU\Software\UnRen" /va /f %DEBUGREDIR%
@@ -574,6 +550,7 @@ cls
 
 
 :: Set the working directory
+(
 set "wdir1.en=Error The specified directory does not exist."
 set "wdir1.fr=Erreur Le répertoire spécifié n'existe pas."
 set "wdir1.es=Error El directorio especificado no existe."
@@ -597,6 +574,7 @@ set "wdir3.it=Verifica l'accesso in scrittura alla directory di gioco"
 set "wdir3.de=Testen des Schreibzugriffs auf das Spieledirectory"
 set "wdir3.ru=Проверка доступа на запись в каталог игры"
 set "wdir3.zh=测试对游戏目录的写入权限"
+)
 
 :: Check if game path is provided and set it
 set "LAUNCHED_WDIR=0"
@@ -656,34 +634,52 @@ set "WORKDIR=%WORKDIR:"=%"
 :: Normalize WORKDIR to an absolute path
 for %%A in ("%WORKDIR%") do set "WORKDIR=%%~fA"
 
-:: Check if WORKDIR is a valid path
-set "HAS_BAD="
-:: Characters that CAN appear in a valid Windows path but WILL break batch logic:
-setlocal disabledelayedexpansion
-echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"!" >nul && (
-    call set "HAS_BAD=!"
-)
-echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"&" >nul && (
-    if not defined HAS_BAD (
-        call set "HAS_BAD=&"
-    ) else (
-        call set "HAS_BAD=%%HAS_BAD%%,&"
+:: If game, lib, or renpy is missing in WORKDIR, check 1-2 subfolder levels for the actual game root
+if not exist "%WORKDIR%\game" goto :_check_subfolders
+if not exist "%WORKDIR%\lib" goto :_check_subfolders
+if not exist "%WORKDIR%\renpy" goto :_check_subfolders
+goto :_subfolders_done
+:_check_subfolders
+for /d %%D in ("%WORKDIR%\*") do (
+    if exist "%%~fD\game" if exist "%%~fD\lib" if exist "%%~fD\renpy" (
+        set "WORKDIR=%%~fD"
+        goto :_subfolders_done
     )
 )
-rem if not "%WORKDIR%"=="%WORKDIR: =%" (
-    rem if not defined HAS_BAD (
-        rem call set "HAS_BAD= "
-    rem ) else (
-        rem call set "HAS_BAD=%%HAS_BAD%%, "
-    rem )
-rem )
-endlocal & set "HAS_BAD=%HAS_BAD%"
-for %%C in ("(" ")" "=" ";" "'" "`" "[" "]" "{" "}" "+" "~") do (
-    echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"%%~C" >nul && (
+for /d %%D in ("%WORKDIR%\*") do (
+    for /d %%E in ("%%~fD\*") do (
+        if exist "%%~fE\game" if exist "%%~fE\lib" if exist "%%~fE\renpy" (
+            set "WORKDIR=%%~fE"
+            goto :_subfolders_done
+        )
+    )
+)
+:_subfolders_done
+
+:: Check if WORKDIR is a valid path (fast-path in-memory check; only runs findstr if bad char exists)
+set "HAS_BAD="
+set "_NEEDS_CHECK="
+for /f "tokens=1* delims=!&()=;'`[]{}+~" %%A in ("_%WORKDIR%_") do if not "%%B" == "" set "_NEEDS_CHECK=1"
+if defined _NEEDS_CHECK (
+    setlocal disabledelayedexpansion
+    echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"!" >nul && (
+        call set "HAS_BAD=!"
+    )
+    echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"&" >nul && (
         if not defined HAS_BAD (
-            call set "HAS_BAD=%%~C"
+            call set "HAS_BAD=&"
         ) else (
-            call set "HAS_BAD=%%HAS_BAD%%,%%~C"
+            call set "HAS_BAD=%%HAS_BAD%%,&"
+        )
+    )
+    endlocal & set "HAS_BAD=%HAS_BAD%"
+    for %%C in ("(" ")" "=" ";" "'" "`" "[" "]" "{" "}" "+" "~") do (
+        echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"%%~C" >nul && (
+            if not defined HAS_BAD (
+                call set "HAS_BAD=%%~C"
+            ) else (
+                call set "HAS_BAD=%%HAS_BAD%%,%%~C"
+            )
         )
     )
 )
@@ -872,11 +868,16 @@ set "UNRENLOG=%UNRENLOG:"=%"
 ::Check different Python available the system and select the best one and Ren'Py version
 call :CheckPythonSystem
 call :CheckPythonGame
+
+:: Pre-select PYTHONSYST from PYTHONMAJOR before CheckRenPyVersion so b64decode uses Python instead of PowerShell
+set "PYTHONSYST="
+if "%PYTHONMAJOR%" == "3" if defined PYTHONV3 set "PYTHONSYST=%PYTHONV3%"
+if "%PYTHONMAJOR%" == "2" if defined PYTHONV2 set "PYTHONSYST=%PYTHONV2%"
+if not defined PYTHONSYST set "PYTHONSYST=%PYTHONGAME%"
+
 call :CheckRenPyVersion
 
-
-:: Use the correct Python system version based on the detected Ren'Py version
-:: or use the default Python game version
+:: Refine PYTHONSYST based on the detected Ren'Py version
 set "PYTHONSYST="
 if %RENPYVERSION% GEQ 8 if defined PYTHONV3 (
     set "PYTHONSYST=%PYTHONV3%"
@@ -940,6 +941,7 @@ if %rand% == 16 call :center "“ You have been recruited by the Star League to 
 REM call :center "%ORG%__________________________________________________________________________________%RES%"
 call :center "%ORG%╚═══════════════════════════════════════════════════════════════════════════════════╝%RES%"
 
+if not defined MTITLE.en (
 set "MTITLE.en=Working directory: "
 set "MTITLE.fr=Répertoire de travail : "
 set "MTITLE.es=Directorio de trabajo: "
@@ -1188,13 +1190,13 @@ set "choice-.de=Einträge im Kontextmenü aus der Registrierung entfernen."
 set "choice-.ru=Удалить элемент контекстного меню из реестра."
 set "choice-.zh=从注册表中移除右键菜单项。"
 
-set "mquest.en=Your choice (1-7,a-l,n,p,r,s,t,u,+,-,x,z by default [%YEL%%MDEFS2%%RES%]): "
-set "mquest.fr=Votre choix (1-7, a-l, n, p, r, s, t, u, +, -, x, z par défaut [%YEL%%MDEFS2%%RES%]) : "
-set "mquest.es=Su elección (1-7,a-l,n,p,r,s,t,u,+,-,x,z por defecto [%YEL%%MDEFS2%%RES%]): "
-set "mquest.it=La tua scelta (1-7,a-l,n,p,r,s,t,u,+,-,x,z predefinito [%YEL%%MDEFS2%%RES%]): "
-set "mquest.de=Ihre Wahl (1-7,a-l,n,p,r,s,t,u,+,-,x,z für Standard [%YEL%%MDEFS2%%RES%]): "
-set "mquest.ru=Ваш выбор (1-7,a-l,n,p,r,s,t,u,+,-,x,z по умолчанию [%YEL%%MDEFS2%%RES%]): "
-set "mquest.zh=您的选择（1-7, a-l, n, p, r, s, t, u, +, -，x, z 默认 [%YEL%%MDEFS2%%RES%]）："
+set "mquest.en=Your choice (1-7,a-l,n,p,r,s,t,+,-,x,z by default [%YEL%%MDEFS2%%RES%]): "
+set "mquest.fr=Votre choix (1-7, a-l, n, p, r, s, t, +, -, x, z par défaut [%YEL%%MDEFS2%%RES%]) : "
+set "mquest.es=Su elección (1-7,a-l,n,p,r,s,t,+,-,x,z por defecto [%YEL%%MDEFS2%%RES%]): "
+set "mquest.it=La tua scelta (1-7,a-l,n,p,r,s,t,+,-,x,z predefinito [%YEL%%MDEFS2%%RES%]): "
+set "mquest.de=Ihre Wahl (1-7,a-l,n,p,r,s,t,+,-,x,z für Standard [%YEL%%MDEFS2%%RES%]): "
+set "mquest.ru=Ваш выбор (1-7,a-l,n,p,r,s,t,+,-,x,z по умолчанию [%YEL%%MDEFS2%%RES%]): "
+set "mquest.zh=您的选择（1-7, a-l, n, p, r, s, t, +, -，x, z 默认 [%YEL%%MDEFS2%%RES%]）："
 
 set "choicex.en=Exit"
 set "choicex.fr=Quitter"
@@ -1219,6 +1221,7 @@ set "uchoice.it=Scelta sconosciuta:"
 set "uchoice.de=Unbekannte Wahl:"
 set "uchoice.ru=Неизвестный выбор:"
 set "uchoice.zh=未知选择："
+)
 
 :: Menu display
 echo.
@@ -1250,11 +1253,13 @@ echo        p) %CYA%!choicep.%LNG%!%RES%
 echo        r) %YEL%!choicer.%LNG%!%RES%
 echo        s) %YEL%!choices.%LNG%!%RES%
 echo        t) %CYA%!choicet.%LNG%!%RES%
-echo        u) %CYA%!choiceu.%LNG%!%RES%
+REM echo        u) %CYA%!choiceu.%LNG%!%RES%
 echo        z) %ORG%!choicez.%LNG%!%RES%
 echo.
-set OLDREG=0
-call :check_old_reg
+if not defined OLDREG (
+    set OLDREG=0
+    call :check_old_reg
+)
 if %OLDREG% EQU 1 (
     echo        %YEL%!minfo2.%LNG%!%RES%
 ) else (
@@ -1274,7 +1279,8 @@ if not defined OPTIONS set "OPTIONS=!MDEFS2!"
 set "OPTIONS=%OPTIONS: =%"
 
 :: List of valid characters
-set "VALID=1234567abctdefghijklnprstuz+-x"
+(
+set "VALID=1234567abctdefghijklnprstz+-x"
 
 :: Dispatch table: OPTION → LABEL
 set "ACT.1=extract_rpa"
@@ -1302,12 +1308,13 @@ set "ACT.p=add_custom_addon"
 set "ACT.r=restore_files"
 set "ACT.s=delete_backups"
 set "ACT.t=extract_text"
-set "ACT.u=check_update"
+REM set "ACT.u=check_update"
 set "ACT.z=remove_username"
 
 set "ACT.+=add_reg"
 set "ACT.-=remove_reg"
 set "ACT.x=exitn"
+)
 
 :: Loop through each character in the input
 :: First, check for invalid characters
@@ -1316,18 +1323,16 @@ for /L %%I in (0,1,15) do (
     set "OPTION=!OPTIONS:~%%I,1!"
     if "!OPTION!"=="" goto :end_process
 
-    echo "!VALID!" | %SystemRoot%\System32\findstr.exe  /IC:"!OPTION!" >nul || (
-        echo.
-        echo %RED%!uchoice.%LNG%! %YEL%!OPTION!%RES%
-        timeout /T 2 >nul
-        goto :end_process
-    )
-
     set "LABEL="
     REM Indirection: building ACT.<OPTION> properly
     for %%# in (!OPTION!) do set "LABEL=!ACT.%%#!"
 
-    if defined LABEL (
+    if not defined LABEL (
+        echo.
+        echo %RED%!uchoice.%LNG%! %YEL%!OPTION!%RES%
+        timeout /T 2 >nul
+        goto :end_process
+    ) else (
         if /i "!LABEL!"=="exitn" goto :exitn
         call :!LABEL!
         set "MDEFS2=x"
@@ -1337,6 +1342,833 @@ for /L %%I in (0,1,15) do (
 :end_process
 timeout /T 2 >nul
 goto :menu
+
+
+:: Check if old registry key is present and require Administrator rights to remove it
+:check_old_reg
+echo %REGEXE% query "HKLM\Software\Classes\Directory\shell\Run%SCRIPTNAME%" >> "%UNRENLOG%"
+%REGEXE% query "HKLM\Software\Classes\Directory\shell\Run%SCRIPTNAME%" %DEBUGREDIR%
+if %errorlevel% EQU 0 (
+    set OLDREG=1
+) else (
+    set OLDREG=0
+)
+exit /b
+
+
+:: Check if all files were downloaded successfully
+:check_all_files
+set "cfile.en=Verification that all files are present"
+set "cfile.fr=Vérification que tous les fichiers sont présents"
+set "cfile.es=Verificación de que todos los archivos están presentes"
+set "cfile.it=Verifica che tutti i file siano presenti"
+set "cfile.de=Überprüfung, ob alle Dateien vorhanden sind"
+set "cfile.ru=Проверка наличия всех файлов"
+set "cfile.zh=验证所有文件是否存在"
+
+set "cdwnld.en=Download the missing file from:"
+set "cdwnld.fr=Télécharger le fichier manquant depuis :"
+set "cdwnld.es=Descargar el archivo faltante de:"
+set "cdwnld.it=Scarica il file mancante da:"
+set "cdwnld.de=Fehlende Datei herunterladen von:"
+set "cdwnld.ru=Скачать недостающий файл с:"
+set "cdwnld.zh=从以下位置下载缺失的文件："
+
+call :elog -n "%EMPTY%" "!cfile.%LNG%!..."
+for %%F in (legacy current forall) do (
+    if not exist "%SCRIPTDIR%UnRen-%%~F.bat" (
+        call :elog "%NOK%" "%YEL%!FNOTFOUND.%LNG%! %YEL%UnRen-%%~F %RES%"
+        call :elog .
+        call :elog "!cdwnld.%LNG%! %RES%"
+        call :elog "%MAG%%URL_REF% %RES%"
+        call :elog .
+        pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+        call :exitn 3
+    ) else (
+        <nul set /p="."
+    )
+)
+
+:: Cleaning after an update
+set "BASENAMENONEW=%BASENAME:-new=%"
+if exist "%SCRIPTDIR%%BASENAMENONEW%-new.bat" (
+    if "%SCRIPTNAME%" == "%BASENAMENONEW%-new.bat" (
+        copy /y "%SCRIPTDIR%%BASENAMENONEW%-new.bat" "%SCRIPTDIR%%BASENAMENONEW%.bat" %DEBUGREDIR%
+    ) else (
+        del /f /q "%SCRIPTDIR%%BASENAME%-new.bat" %DEBUGREDIR%
+    )
+)
+del /f /q "%SCRIPTDIR%%BASENAMENONEW%.old" %DEBUGREDIR%
+
+call :elog "%OK%"
+exit /b
+
+
+:: Remove username from the log file.
+:remove_username
+setlocal enabledelayedexpansion
+set "templog=%UNRENLOG%.temp"
+
+call :elog -n "%EMPTY%" "!choicez.%LNG%!..."
+if exist "%UNRENLOG%" (
+    echo "%PWRSHELL%" -NoProfile -Command "(Get-Content -Raw -Path '%UNRENLOG%') -replace '(?i)\\Users\\[^\\]+', '\Users\XXX' | Set-Content -Path '%templog%' -Encoding UTF8" >> "%UNRENLOG%"
+    "%PWRSHELL%" -NoProfile -Command "(Get-Content -Raw -Path '%UNRENLOG%') -replace '(?i)\\Users\\[^\\]+', '\Users\XXX' | Set-Content -Path '%templog%' -Encoding UTF8" %DEBUGREDIR%
+    if !errorlevel! EQU 0 (
+        move /y "%templog%" "%UNRENLOG%" %DEBUGREDIR%
+        call :elog "%OK%"
+        timeout /T 2 >nul
+    ) else (
+        call :elog "%NOK%" "!LOGCHK.%LNG%!"
+        timeout /T 2 >nul
+    )
+) else (
+    call :elog "%NOK%" "!FNOTFOUND.%LNG%! %YEL%%UNRENLOG%%RES%"
+    timeout /T 2 >nul
+)
+
+endlocal
+exit /b
+
+
+:: Params:
+:: 1 - Message to display
+:: 2 - Choices list (e.g. "YN" for Yes/No)
+:: 3 - Default choice (e.g. "N" for No)
+:: 4 - Timeout in seconds (e.g. "10" for 10 seconds)
+:: 5 - Additional options (optional) (e.g. "-rawMsg" to not encapsulate the default choice in the choice list)
+:choiceEx
+setlocal enabledelayedexpansion
+set "choiceEx=%TEMP%\choiceEx.py"
+if not exist "%choiceEx%" if not defined ALREADYCREATED (
+    >"%choiceEx%.b64" (
+        <nul set /p="IyEvdXNyL2Jpbi9lbnYgcHl0aG9uDQojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQ0KDQppbXBvcnQgc3lzDQppbXBvcnQgdGltZQ0KaW1wb3J0IG1zdmNydA0KaW1wb3J0IGNvZGVjcw0KDQppZiBzeXMudmVyc2lvbl9pbmZvWzBdIDwgMzoNCiAgICBpbXBvcnQgY3R5cGVzDQogICAgIyBGb3JjZSBsYSBjb25zb2xlIFdpbmRvd3MgZW4gVVRGLTgNCiAgICBjdHlwZXMud2luZGxsLmtlcm5lbDMyLlNldENvbnNvbGVDUCg2NTAwMSkNCiAgICBjdHlwZXMud2luZGxsLmtlcm5lbDMyLlNldENvbnNvbGVPdXRwdXRDUCg2NTAwMSkNCg0KICAgICMgQ1JVQ0lBTDogRW52ZWxvcHBlIHN0ZG91dCBhdmVjIHVuIHdyaXRlciBVVEYtOA0KICAgIHN5cy5zdGRvdXQgPSBjb2RlY3MuZ2V0d3JpdGVyKCd1dGYtOCcpKHN5cy5zdGRvdXQpDQogICAgc3lzLnN0ZGVyciA9IGNvZGVjcy5nZXR3cml0ZXIoJ3V0Zi04Jykoc3lzLnN0ZGVycikNCg0KIyBHw6hyZSBsZXMgZGV1eCBQeXRob24gMiBldCAzDQppZiBzeXMudmVyc2lvbl9pbmZvWzBdIDwgMzoNCiAgICBtc2cgPSBzeXMuYXJndlsxXS5kZWNvZGUoJ2xhdGluLTEnKSBpZiBpc2luc3RhbmNlKHN5cy5hcmd2WzFdLCBzdHIpIGVsc2Ugc3lzLmFyZ3ZbMV0NCmVsc2U6DQogICAgbXNnID0gc3lzLmFyZ3ZbMV0NCg0KY2hvaWNlcyAgICAgPSBzeXMuYXJndlsyXQ0KZGVmYXVsdCAgICAgPSBzeXMuYXJndlszXQ0KdGltZW91dCAgICAgPSBpbnQoc3lzLmFyZ3ZbNF0pDQpyYXcgICAgICAgICA9IChsZW4oc3lzLmFyZ3YpID4gNSBhbmQgc3lzLmFyZ3ZbNV0gPT0gIi1yYXdNc2ciKQ0KDQppZiByYXc6DQogICAgZGlzcGxheSA9IG1zZw0KZWxzZToNCiAgICBkaXNwID0gWyJbJXNdIiAlIGMgaWYgYyA9PSBkZWZhdWx0IGVsc2UgYyBmb3IgYyBpbiBjaG9pY2VzXQ0KICAgIGRpc3BsYXkgPSAiJXMgKCVzLCB0aW1lb3V0ICVzcykgOiAiICUgKG1zZywgJy8nLmpvaW4oZGlzcCksIHRpbWVvdXQpDQoNCnN5cy5zdGRvdXQud3JpdGUoZGlzcGxheSkNCnN5cy5zdGRvdXQuZmx1c2goKQ0KDQplbmQgPSB0aW1lLnRpbWUoKSArIHRpbWVvdXQNCnJlc3VsdCA9IGRlZmF1bHQNCg0Kd2hpbGUgdGltZS50aW1lKCkgPCBlbmQ6DQogICAgaWYgbXN2Y3J0LmtiaGl0KCk6DQogICAgICAgIGtleSA9IG1zdmNydC5nZXR3Y2goKQ0KICAgICAgICBpZiBrZXkgPT0gIlxyIjogICMgRW50ZXINCiAgICAgICAgICAgIGJyZWFrDQogICAgICAgIGtleSA9IGtleS51cHBlcigpDQogICAgICAgIGlmIGtleSBpbiBjaG9pY2VzOg0KICAgICAgICAgICAgcmVzdWx0ID0ga2V5DQogICAgICAgICAgICBicmVhaw0KICAgIHRpbWUuc2xlZXAoMC4wNSkNCg0Kc3lzLnN0ZG91dC53cml0ZShyZXN1bHQpDQpzeXMuc3Rkb3V0LndyaXRlKCJcbiIpDQpzeXMuZXhpdChjaG9pY2VzLmluZGV4KHJlc3VsdCkgKyAxKQ=="
+    )
+    if defined PYTHONSYST (
+        echo %PYTHONSYST% "%TEMP%\b64decode.py" "%choiceEx%.b64" "%choiceEx%.tmp" >> "%UNRENLOG%"
+        %PYTHONSYST% "%TEMP%\b64decode.py" "%choiceEx%.b64" "%choiceEx%.tmp" %DEBUGREDIR%
+    ) else (
+        echo "%PWRSHELL%" -NoProfile -Command "& { [IO.File]::WriteAllBytes('%choiceEx%.tmp', [Convert]::FromBase64String([IO.File]::ReadAllText('%choiceEx%.b64')))}" >> "%UNRENLOG%"
+        "%PWRSHELL%" -NoProfile -Command "& { [IO.File]::WriteAllBytes('%choiceEx%.tmp', [Convert]::FromBase64String([IO.File]::ReadAllText('%choiceEx%.b64')))}" %DEBUGREDIR%
+    )
+    echo move /y "%choiceEx%.tmp" "%choiceEx%" >> "%UNRENLOG%"
+    move /y "%choiceEx%.tmp" "%choiceEx%" %DEBUGREDIR%
+    del /f /q "%choiceEx%.b64" >> "%UNRENLOG%"
+    del /f /q "%choiceEx%.b64" %DEBUGREDIR%
+    set "alreadycreated=1"
+)
+
+echo "%PYTHONGAME%" "%choiceEx%" "%~1" "%~2" "%~3" "%~4" "%~5" >> "%UNRENLOG%"
+"%PYTHONGAME%" "%choiceEx%" "%~1" "%~2" "%~3" "%~4" "%~5"
+
+endlocal & set "ALREADYCREATED=%alreadycreated%" & exit /b %errorlevel%
+
+
+:: For debugging help
+:DisplayVars
+set "emsg=%~1"
+(
+    echo.
+    echo "%emsg%"
+    echo LNG            = %LNG%
+    echo POWERSHELL     = %PWRSHELL%
+    echo SCRIPTDIR      = %SCRIPTDIR%
+    echo WORKDIR        = %WORKDIR%
+    echo PYTHONHOME     = %PYTHONHOME%
+    echo PYTHONPATH     = %PYTHONPATH%
+    echo PYTHONSYST     = [%PYTHONSYST%]
+    echo PYTHONGAME     = %PYTHONGAME%
+    echo PYNOASSERT     = [%PYNOASSERT%]
+    echo PYTHONV2       = [%PYTHONV2%]
+    echo PYTHONV3       = [%PYTHONV3%]
+    echo PYTHONVERS     = [%PYTHONVERS%]
+    echo RPATOOL_NEW    = %RPATOOL_NEW%
+    echo UNRPYC_NEW     = %UNRPYC_NEW%
+    echo RENPYVERSION   = [%RENPYVERSION%]
+    echo OFFSET         = [%OFFSET%]
+    echo.
+) >> "%UNRENLOG%"
+exit /b
+
+
+:: Expand a b64-encoded and save it as a file
+:: Usage:
+::   call :pwsh_exp "Message to display while expanding" "path\to\file_to_expand"
+:pwsh_exp
+set "expmsg=%~1"
+set "f2expand=%~2"
+::set DEBUGLEVEL=1
+
+if %DEBUGLEVEL% GEQ 1 (
+    echo "expmsg=%expmsg%" >> "%UNRENLOG%"
+    echo "f2expand=%f2expand%" >> "%UNRENLOG%"
+    echo "PREVMSG=%PREVMSG%" >> "%UNRENLOG%"
+    echo "PREVMOD=%PREVMOD%" >> "%UNRENLOG%"
+)
+
+call :elog -n "%EMPTY%" "%expmsg%"
+if not exist "%f2expand%.b64" (
+    call :elog "%NOK%" "!FCREATE.%LNG%! %YEL%!f2expand!.b64%RES%"
+    goto :eof
+) else (
+    set "f2ps=!f2expand:'=''!"
+    if defined PYTHONSYST (
+        echo %PYTHONSYST% "%TEMP%\b64decode.py" "!f2ps!.b64" "!f2ps!.tmp" >> "%UNRENLOG%"
+        %PYTHONSYST% "%TEMP%\b64decode.py" "!f2ps!.b64" "!f2ps!.tmp"
+    ) else (
+        echo "%PWRSHELL%" -NoProfile -Command "& { $src='!f2ps!.b64'; $dst='!f2ps!.tmp'; [IO.File]::WriteAllBytes($dst, [Convert]::FromBase64String([IO.File]::ReadAllText($src)))}" >> "%UNRENLOG%"
+        "%PWRSHELL%" -NoProfile -Command "& { $src='!f2ps!.b64'; $dst='!f2ps!.tmp'; [IO.File]::WriteAllBytes($dst, [Convert]::FromBase64String([IO.File]::ReadAllText($src)))}" %DEBUGREDIR%
+    )
+    echo del /f /q "!f2expand!.b64" >> "%UNRENLOG%"
+    del /f /q "!f2expand!.b64" %DEBUGREDIR%
+    if not exist "%f2expand%.tmp" (
+        call :elog "%NOK%" "!FCREATE.%LNG%! %YEL%!f2expand!.tmp%RES%"
+        goto :eof
+    ) else (
+        echo move /y "!f2expand!.tmp" "!f2expand!" >> "%UNRENLOG%"
+        move /y "!f2expand!.tmp" "!f2expand!" %DEBUGREDIR%
+    )
+)
+set "expmsg=" & set "f2expand=" & set "f2ps="
+::set DEBUGLEVEL=0
+exit /b
+
+
+:: Retrieves the system language via the registry
+:CheckLanguage
+setlocal enabledelayedexpansion
+for /f "tokens=1,2,3" %%A in ('%REGEXE% query "HKCU\Control Panel\International" /v LocaleName 2^>nul') do (
+    if /i "%%A" == "LocaleName" set "LOCALE=%%C"
+)
+
+:: Extract the first two characters of the language code (e.g., fr-FR -> fr)
+set "lng=!LOCALE:~0,2!"
+
+:: Converts to lowercase
+set "lng=!lng:EN=en!"
+set "lng=!lng:FR=fr!"
+set "lng=!lng:ES=es!"
+set "lng=!lng:IT=it!"
+set "lng=!lng:DE=de!"
+set "lng=!lng:RU=ru!"
+set "lng=!lng:ZH=zh!"
+
+:: Language support test (pure batch case-insensitive substring check)
+:lngtest
+set "SUPPORTED= de es en fr it ru zh "
+if "!SUPPORTED: %lng% =!" == "!SUPPORTED!" set "lng=en"
+
+:: To be able to take screenshots for F95zone
+if not "%~2" == "" (
+    if not "!SUPPORTED: %~2 =!" == "!SUPPORTED!" set "lng=%~2"
+)
+endlocal & set "LNG=%lng%"
+exit /b
+
+
+:: We need PowerShell for later, make sure it exists
+:CheckPowershell
+setlocal enabledelayedexpansion
+
+set "pshell.en=Checking PowerShell Availability"
+set "pshell.fr=Vérification de la disponibilité de PowerShell"
+set "pshell.es=Comprobando la disponibilidad de PowerShell"
+set "pshell.it=Verifica della disponibilità di PowerShell"
+set "pshell.de=Überprüfung der Verfügbarkeit von PowerShell"
+set "pshell.ru=Проверка доступности PowerShell"
+set "pshell.zh=检查 PowerShell 是否可用"
+
+set "pwrshell=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+
+call :elog -n "%EMPTY%" "!pshell.%LNG%!..."
+
+if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" (
+    set "pwrshell=%ProgramFiles%\PowerShell\7\pwsh.exe"
+) else if not exist "%pwrshell%" (
+    for /f "delims=" %%A in ('%SystemRoot%\System32\where.exe pwsh.exe 2^>nul') do (
+        if not "%%A" == "" set "pwrshell=%%A"
+    )
+)
+
+if not exist "%pwrshell%" (
+    set "pshell1.en=Powershell is required"
+    set "pshell1.fr=Erreur Powershell est requis"
+    set "pshell1.es=Error Se requiere Powershell"
+    set "pshell1.it=Errore Powershell è richiesto"
+    set "pshell1.de=Fehler Powershell ist erforderlich"
+    set "pshell1.ru=Ошибка требуется PowerShell"
+    set "pshell1.zh=需要 PowerShell"
+
+    set "pshell2.en=This is included in Windows 7, 8 and 10. XP/Vista users can"
+    set "pshell2.fr=Ce programme est inclus dans Windows 7, 8 et 10. Les utilisateurs de XP/Vista peuvent"
+    set "pshell2.es=Esto está incluido en Windows 7, 8 y 10. Los usuarios de XP/Vista pueden"
+    set "pshell2.it=Questo programma è incluso in Windows 7, 8 e 10. Gli utenti di XP/Vista possono"
+    set "pshell2.de=Dieses Programm ist in Windows 7, 8 und 10 enthalten. XP/Vista-Benutzer können"
+    set "pshell2.ru=Это включено в Windows 7, 8 и 10. Пользователи XP/Vista могут"
+    set "pshell2.zh=Windows 7、8 和 10 包含此组件。XP/Vista 用户可以"
+
+    set "pshell3.en=download it here: %MAG%https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.fr=le télécharger ici : %MAG%https://learn.microsoft.com/fr-fr/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.es=descargarlo aquí: %MAG%https://learn.microsoft.com/es-es/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.it=scaricarlo qui: %MAG%https://learn.microsoft.com/it-it/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.de=es hier herunterladen: %MAG%https://learn.microsoft.com/de-de/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.ru=скачать его здесь: %MAG%https://learn.microsoft.com/ru-ru/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.zh=在此下载：%MAG%https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+
+    call :elog "%NOK%"
+    call :elog .
+    call :elog "    !pshell1.%LNG%!. !UNACONT.%LNG%!"
+    call :elog "    !pshell2.%LNG%!"
+    call :elog "    !pshell3.%LNG%!"
+    call :elog .
+    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+    call :exitn 3
+) else (
+    call :elog "%OK%"
+)
+
+endlocal & set "PWRSHELL=%pwrshell%"
+exit /b
+
+
+:: Check if Python is available and what version it is
+:CheckPythonSystem
+setlocal enabledelayedexpansion
+(
+    set "pysystem1.en=Checking for Python installation on the system"
+    set "pysystem1.fr=Vérification de l'installation de Python sur le système"
+    set "pysystem1.es=Comprobando la instalación de Python en el sistema"
+    set "pysystem1.it=Controllo dell'installazione di Python sul sistema"
+    set "pysystem1.de=Überprüfung der Python-Installation auf dem System"
+    set "pysystem1.ru=Проверка установки Python на системе"
+    set "pysystem1.zh=检查系统是否安装 Python"
+    set "pysystem2.en=Python 2 and 3 are available on the system."
+    set "pysystem2.fr=Python 2 et 3 sont disponibles sur le système."
+    set "pysystem2.es=Python 2 y 3 están disponibles en el sistema."
+    set "pysystem2.it=Python 2 e 3 sono disponibili sul sistema."
+    set "pysystem2.de=Python 2 und 3 sind auf dem System verfügbar."
+    set "pysystem2.ru=Python 2 и 3 доступны на системе."
+    set "pysystem2.zh=系统上可用 Python 2 和 3。"
+    set "pysystem3.en=Only Python 2 is available on the system."
+    set "pysystem3.fr=Seul Python 2 est disponible sur le système."
+    set "pysystem3.es=Solo Python 2 disponible en el sistema."
+    set "pysystem3.it=Solo Python 2 è disponibile sul sistema."
+    set "pysystem3.de=Nur Python 2 ist auf dem System verfügbar."
+    set "pysystem3.ru=Только Python 2 доступен на системе."
+    set "pysystem3.zh=只有 Python 2 可用于系统。"
+    set "pysystem4.en=Only Python 3 is available on the system."
+    set "pysystem4.fr=Seul Python 3 est disponible sur le système."
+    set "pysystem4.es=Solo Python 3 disponible en el sistema."
+    set "pysystem4.it=Solo Python 3 è disponibile sul sistema."
+    set "pysystem4.de=Nur Python 3 ist auf dem System verfugbar."
+    set "pysystem4.ru=Только Python 3 доступен на системе."
+    set "pysystem4.zh=只有 Python 3 可用于系统。"
+    set "pysystem5.en=Python is not available on the system."
+    set "pysystem5.fr=Python n'est pas disponible sur le système."
+    set "pysystem5.es=Python no disponible en el sistema."
+    set "pysystem5.it=Python non disponibile sul sistema."
+    set "pysystem5.de=Python ist auf dem System nicht verfugbar."
+    set "pysystem5.ru=Python не доступен на системе."
+    set "pysystem5.zh=系统上不可用 Python。"
+    set "pythonv2="
+    set "pythonv3="
+)
+
+call :elog -n "%EMPTY%" "!pysystem1.%LNG%!..."
+
+:: Fast-path: check standard Windows Python install directories in-memory before spawning py.exe or where.exe
+if exist "%SystemDrive%\Python27\python.exe" set "pythonv2=%SystemDrive%\Python27\python.exe -E"
+for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%ProgramFiles%\Python3*") do (
+    if exist "%%~fD\python.exe" (
+        set "_pydir=%%~nxD"
+        set "_pymin=!_pydir:Python3=!"
+        if !_pymin! GEQ 9 set "pythonv3=%%~fD\python.exe -E"
+    )
+)
+
+if not defined pythonv3 if exist "%SystemRoot%\py.exe" (
+    for /f "tokens=1,2 delims=:" %%A in ('%SystemRoot%\py.exe --list 2^>nul') do (
+        if not "%%B" == "" (
+            for /f "tokens=1,2 delims=." %%M in ("%%B") do (
+                for /f "tokens=1 delims= " %%V in ("%%N") do (
+                    if "%%M" == "2" (
+                        if "%%V" == "7" (
+                            if not defined pythonv2 set "pythonv2=%SystemRoot%\py.exe -V:%%M.%%V -E"
+                        )
+                    ) else if "%%M" == "3" (
+                        if %%V GEQ 9 (
+                            if not defined pythonv3 set "pythonv3=%SystemRoot%\py.exe -V:%%M.%%V -E"
+                        )
+                    )
+                )
+            )
+        )
+    )
+)
+
+set "PATH=%SystemDrive%\Python27;%PATH%"
+if not defined pythonv3 (
+    for /f "delims=" %%A in ('%SystemRoot%\System32\where.exe python.exe 2^>nul') do (
+        set "_pycand=%%A"
+        if defined _pycand (
+            if "!_pycand:WindowsApps=!" == "!_pycand!" (
+                if exist "%%A" (
+                    for /f "tokens=2 delims= " %%B in ('"%%A" -V 2^>^&1') do (
+                        for /f "tokens=1,2 delims=." %%M in ("%%B") do (
+                            if "%%M" == "2" (
+                                if not defined pythonv2 set "pythonv2=%%A -E"
+                            ) else if "%%M" == "3" (
+                                if %%N GEQ 9 (
+                                    if not defined pythonv3 set "pythonv3=%%A -E"
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+)
+if defined pythonv2 if defined pythonv3 (
+    call :elog "%OK%"
+    call :elog "         !pysystem2.%LNG%!"
+)
+if defined pythonv2 if not defined pythonv3 (
+    call :elog "%OK%"
+    call :elog "         !pysystem3.%LNG%!"
+)
+if not defined pythonv2 if defined pythonv3 (
+    call :elog "%OK%"
+    call :elog "         !pysystem4.%LNG%!"
+)
+if not defined pythonv2 if not defined pythonv3 (
+    call :elog "%SKIP%"
+    call :elog "         !pysystem5.%LNG%!"
+)
+
+endlocal & set "PYTHONV2=%pythonv2%" & set "PYTHONV3=%pythonv3%"
+exit /b
+
+
+:: Check for Python Game
+:CheckPythonGame
+setlocal enabledelayedexpansion
+set "python1.en=Checking if Python Game is available"
+set "python1.fr=Vérification de la disponibilité de Python Jeu"
+set "python1.es=Comprobando la disponibilidad de Python Juego"
+set "python1.it=Controllo della disponibilità di Python Gioco"
+set "python1.de=Python-Spiel verfugen"
+set "python1.ru=Проверка доступности Python-игры"
+set "python1.zh=检查 Python 游戏是否可用"
+
+set "python2.en=Python version:"
+set "python2.fr=Version de Python :"
+set "python2.es=Versión de Python :"
+set "python2.it=Versione di Python :"
+set "python2.de=Python-Version :"
+set "python2.ru=Версия Python :"
+set "python2.zh=Python 版本："
+
+set "python3.en=Cannot locate python directory."
+set "python3.fr=Impossible de localiser le répertoire python."
+set "python3.es=No se puede localizar el directorio de Python."
+set "python3.it=Impossibile localizzare la directory di Python."
+set "python3.de=Python-Verzeichnis kann nicht gefunden werden."
+set "python3.ru=Не удалось найти каталог Python."
+set "python3.zh=找不到 python 目录。"
+
+call :elog -n "%EMPTY%" "!python1.%LNG%!..."
+
+set "pythonhome="
+set "pythonpath="
+set "pythongame="
+:: Doublecheck to avoid issues with Milfania games
+if exist "%WORKDIR%\lib\py3-windows-x86_64\pythonw.exe" if exist "%WORKDIR%\lib\py3-windows-x86_64\python.exe" (
+    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\py3-windows-x86_64\"
+    ) else if exist "%WORKDIR%\lib\py3-windows-i686\python.exe" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\py3-windows-i686\"
+    )
+) else if exist "%WORKDIR%\lib\py3-windows-i686\python.exe" (
+    <nul set /p=.
+    set "pythonhome=%WORKDIR%\lib\py3-windows-i686\"
+)
+if exist "%WORKDIR%\lib\py2-windows-x86_64\python.exe" (
+    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\py2-windows-x86_64\"
+    ) else if exist "%WORKDIR%\lib\py2-windows-i686\python.exe" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\py2-windows-i686\"
+    )
+) else if exist "%WORKDIR%\lib\py2-windows-i686\python.exe" (
+    <nul set /p=.
+    set "pythonhome=%WORKDIR%\lib\py2-windows-i686\"
+)
+if exist "%WORKDIR%\lib\windows-x86_64\python.exe" (
+    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\windows-x86_64\"
+    ) else if exist "%WORKDIR%\lib\windows-i686\python.exe" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\windows-i686\"
+    )
+) else if exist "%WORKDIR%\lib\windows-i686\python.exe" (
+    <nul set /p=.
+    set "pythonhome=%WORKDIR%\lib\windows-i686\"
+)
+set "pythonpath=%pythonhome%"
+
+:: Set the PYNOASSERT according to "%PYTHONHOME%Lib".
+if exist "%pythonhome%Lib" (
+    set "pynoassert=-O"
+) else (
+    set "pynoassert="
+)
+set "pythongame=%pythonhome%python.exe %pynoassert%"
+
+for /f "tokens=2 delims= " %%a in ('"%pythongame%" -V 2^>^&1') do set pythonvers=%%a
+:: Extracting Major and Minor Versions
+for /f "tokens=1,2 delims=." %%b in ("%pythonvers%") do (
+    set pythonmajor=%%b
+    set pythonminor=%%c
+)
+
+set "rpatool_new=n"
+set "unrpyc_new=n"
+:: Priority to Python 3.x if present
+if %pythonmajor% GEQ 3 if exist "%WORKDIR%\lib\python%pythonmajor%.%pythonminor%" (
+    <nul set /p=.
+    set "pythonpath=%WORKDIR%\lib\python%pythonmajor%.%pythonminor%"
+    set "rpatool_new=y"
+    set "unrpyc_new=y"
+    goto :pyend
+)
+
+:: Searching for the latest version of Python 2.x
+if exist "%WORKDIR%\lib\pythonlib%PYTHONMAJOR%.%PYTHONMINOR%" (
+    <nul set /p=.
+    set "pythonpath=%WORKDIR%\lib\pythonlib%pythonmajor%.%pythonminor%"
+) else if exist "%WORKDIR%\lib\python%pythonmajor%.%pythonminor%" (
+    <nul set /p=.
+    set "pythonpath=%WORKDIR%\lib\python%pythonmajor%.%pythonminor%"
+)
+
+:pyend
+if not exist "%pythonpath%" (
+    call :elog "%NOK%"
+    call :elog .
+    call :elog "    %RED%!python3.%LNG%!%RES%. !UNACONT.%LNG%!"
+    call :elog "    !wdir2.%LNG%!"
+    call :elog .
+    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+    call :exitn 3
+) else (
+    call :elog "%OK%" "!python2.%LNG%! %YEL%%PYTHONVERS%%RES%"
+)
+endlocal & set "PYTHONHOME=%pythonhome%" & set "PYTHONPATH=%pythonpath%" & set "PYTHONGAME=%pythongame%" & set "RPATOOL_NEW=%rpatool_new%" & set "UNRPYC_NEW=%unrpyc_new%" & set "PYTHONVERS=%pythonvers%" & set "PYTHONMAJOR=%pythonmajor%" & set "PYTHONMINOR=%pythonminor%" & set "PYNOASSERT=%pynoassert%"
+exit /b
+
+
+:: Check for Ren'Py version
+:CheckRenpyVersion
+setlocal enabledelayedexpansion
+set "renpyvers1.en=Ren'Py version found:"
+set "renpyvers1.fr=Version Ren'Py trouvée :"
+set "renpyvers1.es=Versión de Ren'Py encontrada:"
+set "renpyvers1.it=Versione Ren'Py rilevata:"
+set "renpyvers1.de=Ren'Py-Version gefunden:"
+set "renpyvers1.ru=Найдена версия Ren'Py:"
+set "renpyvers1.zh=检测到的 Ren'Py 版本 :"
+
+set "renpyvers2.en=Checking Ren'Py version"
+set "renpyvers2.fr=Vérification de la version de Ren'Py"
+set "renpyvers2.es=Comprobando la versión de Ren'Py"
+set "renpyvers2.it=Controllo della versione di Ren'Py"
+set "renpyvers2.de=Überprüfung der Ren'Py-Version"
+set "renpyvers2.ru=Проверка версии Ren'Py"
+set "renpyvers2.zh=检查 Ren'Py 版本"
+
+set "renpyvers3.en=Unable to detect Ren'Py version,"
+set "renpyvers3.fr=Impossible de détecter la version de Ren'Py,"
+set "renpyvers3.es=No se puede detectar la versión de Ren'Py,"
+set "renpyvers3.it=Impossibile rilevare la versione di Ren'Py,"
+set "renpyvers3.de=Unmöglich, die Ren'Py-Version zu erkennen, bitte sicherstellen,"
+set "renpyvers3.ru=Не удалось обнаружить версию Ren'Py, пожалуйста,"
+set "renpyvers3.zh=无法检测 Ren'Py 版本，"
+
+set "renpyvers4.en=please ensure the game is compatible with UnRen."
+set "renpyvers4.fr=es-tu sûr que le jeu est compatible avec UnRen ?"
+set "renpyvers4.es=asegúrese de que el juego sea compatible con UnRen."
+set "renpyvers4.it=assicurati che il gioco sia compatibile con UnRen."
+set "renpyvers4.de=dass das Spiel mit UnRen kompatibel ist."
+set "renpyvers4.ru=убедитесь, что игра совместима с UnRen."
+set "renpyvers4.zh=请确保游戏与 UnRen 兼容。"
+
+setlocal disabledelayedexpansion
+for /f "delims=" %%A in ("%WORKDIR%") do (
+    endlocal
+    cd /d "%%A"
+)
+
+set "renpyversion="
+if exist "%WORKDIR%\game\script_version.txt" (
+    for /f "usebackq tokens=1 delims=(,. " %%A in ("%WORKDIR%\game\script_version.txt") do (
+        if "%%A" == "6" set "renpyversion=6"
+        if "%%A" == "7" set "renpyversion=7"
+        if "%%A" == "8" set "renpyversion=8"
+    )
+)
+if not defined renpyversion if exist "%WORKDIR%\renpy\vc_version.py" (
+    for /f "usebackq tokens=1,2 delims== " %%A in ("%WORKDIR%\renpy\vc_version.py") do (
+        if "%%A" == "version" (
+            set "_rv=%%~B"
+            set "_rv=!_rv:'=!"
+            set "_rv=!_rv:u=!"
+            for %%M in ("!_rv:~0,1!") do (
+                if "%%~M" == "6" set "renpyversion=6"
+                if "%%~M" == "7" set "renpyversion=7"
+                if "%%~M" == "8" set "renpyversion=8"
+            )
+        )
+    )
+)
+if not defined renpyversion if exist "%WORKDIR%\renpy\version.py" (
+    for /f "usebackq tokens=1,2 delims== " %%A in ("%WORKDIR%\renpy\version.py") do (
+        if "%%A" == "version" (
+            set "_rv=%%~B"
+            set "_rv=!_rv:'=!"
+            set "_rv=!_rv:u=!"
+            for %%M in ("!_rv:~0,1!") do (
+                if "%%~M" == "6" set "renpyversion=6"
+                if "%%~M" == "7" set "renpyversion=7"
+                if "%%~M" == "8" set "renpyversion=8"
+            )
+        )
+    )
+)
+if defined renpyversion (
+    call :elog -n "%EMPTY%" "!renpyvers2.%LNG%!..."
+    call :elog "%OK%" "!renpyvers1.%LNG%! %YEL%!renpyversion!%RES%"
+    endlocal & set "RENPYVERSION=%renpyversion%"
+    exit /b
+)
+set "detect_renpy_version=%WORKDIR%\detect_renpy_version.py"
+>"%detect_renpy_version%.b64" (
+    <nul set /p="IyEvdXNyL2Jpbi9lbnYgcHl0aG9uDQojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQ0KaW1wb3J0IG9zDQppbXBvcnQgc3lzDQppbXBvcnQgcmUNCg0KIyAtLS0gMS4gU3RhbmRhcmQgbWV0aG9kOiBpbXBvcnQgcmVucHkgLS0tDQp0cnk6DQogICAgaW1wb3J0IHJlbnB5DQogICAgcHJpbnQocmVucHkudmVyc2lvbl90dXBsZVswXSkNCiAgICBzeXMuZXhpdCgwKQ0KZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICBwYXNzICAjIGZhbGxiYWNrIGJlbG93DQoNCmRlZiBkZXRlY3RfZnJvbV9zY3JpcHRfdmVyc2lvbihnYW1lX2Rpcik6DQogICAgIyAxKSBSZW4nUHkgNy84IDogc2NyaXB0X3ZlcnNpb24udHh0DQogICAgcGF0aCA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgInNjcmlwdF92ZXJzaW9uLnR4dCIpDQogICAgaWYgb3MucGF0aC5pc2ZpbGUocGF0aCk6DQogICAgICAgIHRyeToNCiAgICAgICAgICAgIHdpdGggb3BlbihwYXRoLCAiciIpIGFzIGY6DQogICAgICAgICAgICAgICAgY29udGVudCA9IGYucmVhZCgpLnN0cmlwKCkNCg0KICAgICAgICAgICAgIyBUdXBsZSBmb3JtYXQgOiAoOCwgMSwgMCkNCiAgICAgICAgICAgIG0gPSByZS5zZWFyY2gocidcKFxzKihcZCspXHMqLCcsIGNvbnRlbnQpDQogICAgICAgICAgICBpZiBtOg0KICAgICAgICAgICAgICAgIHJldHVybiBpbnQobS5ncm91cCgxKSkNCg0KICAgICAgICAgICAgIyBTaW1wbGUgZm9ybWF0IDogOC4xLjAgb3UgOA0KICAgICAgICAgICAgbSA9IHJlLm1hdGNoKHInXHMqKFxkKyknLCBjb250ZW50KQ0KICAgICAgICAgICAgaWYgbToNCiAgICAgICAgICAgICAgICByZXR1cm4gaW50KG0uZ3JvdXAoMSkpDQoNCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICAgICAgICAgIHBhc3MNCg0KICAgICMgMikgUmVuJ1B5IDYgOiByZW5weS92ZXJzaW9uLnB5DQogICAgdmVyc2lvbl9weSA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgInJlbnB5IiwgInZlcnNpb24ucHkiKQ0KICAgIGlmIG9zLnBhdGguaXNmaWxlKHZlcnNpb25fcHkpOg0KICAgICAgICB0cnk6DQogICAgICAgICAgICB3aXRoIG9wZW4odmVyc2lvbl9weSwgInIiKSBhcyBmOg0KICAgICAgICAgICAgICAgIGNvbnRlbnQgPSBmLnJlYWQoKQ0KDQogICAgICAgICAgICAjIHZlcnNpb24gPSAiNi45OS4xNCINCiAgICAgICAgICAgIG0gPSByZS5zZWFyY2gocid2ZXJzaW9uXHMqPVxzKiIoXGQrKScsIGNvbnRlbnQpDQogICAgICAgICAgICBpZiBtOg0KICAgICAgICAgICAgICAgIHJldHVybiBpbnQobS5ncm91cCgxKSkNCg0KICAgICAgICBleGNlcHQgRXhjZXB0aW9uOg0KICAgICAgICAgICAgcGFzcw0KDQogICAgcmV0dXJuIE5vbmUNCg0KDQpkZWYgZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2Rpcik6DQogICAgIiIiDQogICAgUmVhZHMgdGhlIG1hZ2ljIG51bWJlciBvZiAucnB5YyAvIC5ycHltYyBmaWxlcy4NCiAgICBSZW4nUHkgNjogbWFnaWMg4oCcUkVOUFkgUlBDMeKAnSAgLT4gbWFqb3IgNiAoYW5kIHNvbWUgZWFybHkgNykNCiAgICBSZW4nUHkgNzogbWFnaWMg4oCcUkVOUFkgUlBDMuKAnSAgLT4gbWFqb3IgNw0KICAgIFJlbidQeSA4OiBtYWdpYyDigJxSRU5QWSBSUEMy4oCdICB3aXRoIFB5dGhvbiAzIChjYW5ub3QgYmUgZWFzaWx5IGRpc3Rpbmd1aXNoZWQNCiAgICAgICAgICAgICAgICBmcm9tIDcgdXNpbmcgbWFnaWMgYWxvbmUsIG90aGVyIG1ldGhvZHMgYXJlIHVzZWQgdG8gY29tcGxldGUgdGhlIHByb2Nlc3MpDQogICAgTm90ZTogc29tZSBlYXJseSBSZW4nUHkgNyBtYXkgc3RpbGwgdXNlIOKAnFJFTlBZIFJQQzHigJ0gbWFnaWMsIGJ1dCB0aGV5IGFyZSByYXJlIGFuZCB3ZSBwcmlvcml0aXplIHRoZSBtb3JlIGNvbW1vbiBjYXNlLg0KICAgICIiIg0KICAgIG1hZ2ljX21hcCA9IHsNCiAgICAgICAgYiJSRU5QWSBSUEMxIjogNiwNCiAgICAgICAgYiJSRU5QWSBSUEMyIjogNywgICMgY2FuIGFsc28gYmUgOA0KICAgIH0NCiAgICBmb3Igcm9vdCwgZGlycywgZmlsZXMgaW4gb3Mud2FsayhnYW1lX2Rpcik6DQogICAgICAgIGZvciBmbmFtZSBpbiBmaWxlczoNCiAgICAgICAgICAgIGlmIGZuYW1lLmVuZHN3aXRoKCIucnB5YyIpIG9yIGZuYW1lLmVuZHN3aXRoKCIucnB5bWMiKToNCiAgICAgICAgICAgICAgICBmcGF0aCA9IG9zLnBhdGguam9pbihyb290LCBmbmFtZSkNCiAgICAgICAgICAgICAgICB0cnk6DQogICAgICAgICAgICAgICAgICAgIHdpdGggb3BlbihmcGF0aCwgInJiIikgYXMgZjoNCiAgICAgICAgICAgICAgICAgICAgICAgIGhlYWRlciA9IGYucmVhZCgxMCkNCiAgICAgICAgICAgICAgICAgICAgZm9yIG1hZ2ljLCBtYWpvciBpbiBtYWdpY19tYXAuaXRlbXMoKToNCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIGhlYWRlci5zdGFydHN3aXRoKG1hZ2ljKToNCiAgICAgICAgICAgICAgICAgICAgICAgICAgICByZXR1cm4gbWFqb3INCiAgICAgICAgICAgICAgICBleGNlcHQgRXhjZXB0aW9uOg0KICAgICAgICAgICAgICAgICAgICBjb250aW51ZQ0KICAgIHJldHVybiBOb25lDQoNCg0KZGVmIGRldGVjdF9mcm9tX2V4ZWN1dGFibGUoZ2FtZV9kaXIpOg0KICAgICIiIg0KICAgIExvb2sgZm9yIHZlcnNpb24gY2x1ZXMgaW4gdGhlIGV4ZWN1dGFibGVzL2xpYnMgcHJlc2VudA0KICAgIGluIHRoZSBnYW1lIGZvbGRlciAoc3RyaW5ncyDigJw3LuKAnSBvciDigJw4LuKAnSBjbG9zZSB0byDigJxSZW4nUHnigJ0pLg0KICAgICIiIg0KICAgIGJhc2UgPSBvcy5wYXRoLmRpcm5hbWUoZ2FtZV9kaXIpICAjIHBhcmVudCBmb2xkZXIgb2YgdGhlIGdhbWUvIGZvbGRlcg0KICAgIHNlYXJjaF9kaXJzID0gW2Jhc2UsIGdhbWVfZGlyXQ0KICAgIHBhdHRlcm5zID0gWw0KICAgICAgICAocmUuY29tcGlsZShyIlJlbi4/UHlccysoXGQpXC5cZCIpLCBOb25lKSwNCiAgICAgICAgKHJlLmNvbXBpbGUociJyZW5weVtfXC1dKFxkKVwuXGQiKSwgcmUuSUdOT1JFQ0FTRSksDQogICAgXQ0KICAgIGZvciBzZGlyIGluIHNlYXJjaF9kaXJzOg0KICAgICAgICBmb3IgZm5hbWUgaW4gb3MubGlzdGRpcihzZGlyKToNCiAgICAgICAgICAgIGZwYXRoID0gb3MucGF0aC5qb2luKHNkaXIsIGZuYW1lKQ0KICAgICAgICAgICAgaWYgbm90IG9zLnBhdGguaXNmaWxlKGZwYXRoKToNCiAgICAgICAgICAgICAgICBjb250aW51ZQ0KICAgICAgICAgICAgIyBPbmx5IHNtYWxsIHRleHQgb3IgbG9nIGZpbGVzIGFyZSByZWFkLg0KICAgICAgICAgICAgaWYgZm5hbWUuZW5kc3dpdGgoKCIudHh0IiwgIi5sb2ciLCAiLmluaSIsICIuY2ZnIiwgIi5qc29uIikpOg0KICAgICAgICAgICAgICAgIHRyeToNCiAgICAgICAgICAgICAgICAgICAgd2l0aCBvcGVuKGZwYXRoLCAiciIpIGFzIGY6DQogICAgICAgICAgICAgICAgICAgICAgICBjb250ZW50ID0gZi5yZWFkKDQwOTYpDQogICAgICAgICAgICAgICAgICAgIGZvciBwYXQsIGZsYWdzIGluIHBhdHRlcm5zOg0KICAgICAgICAgICAgICAgICAgICAgICAgbSA9IHBhdC5zZWFyY2goY29udGVudCkNCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIG06DQogICAgICAgICAgICAgICAgICAgICAgICAgICAgbWFqb3IgPSBpbnQobS5ncm91cCgxKSkNCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBtYWpvciBpbiAoNiwgNywgOCk6DQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHJldHVybiBtYWpvcg0KICAgICAgICAgICAgICAgIGV4Y2VwdCBFeGNlcHRpb246DQogICAgICAgICAgICAgICAgICAgIHBhc3MNCiAgICByZXR1cm4gTm9uZQ0KDQoNCmRlZiBkZXRlY3RfZnJvbV9hcmNoaXZlKGdhbWVfZGlyKToNCiAgICAiIiINCiAgICBJbnNwZWN0IHRoZSAucnBhIGFyY2hpdmVzIHRvIGRldGVjdCB0aGUgdmVyc2lvbi4NCiAgICBSUEEtMS4wIC0+IFJlbidQeSA2IGVhcmx5DQogICAgUlBBLTIuMCAtPiBSZW4nUHkgNg0KICAgIFJQQS0zLjAgLT4gUmVuJ1B5IDYvNw0KICAgIFJQQU4zLjAgLT4gUmVuJ1B5IDggKG5ldyBuZXV0cm9uIGFyY2hpdmUpDQogICAgWmlYLTEyQSAtPiBSZW4nUHkgOCAobmV3IG5ldXRyb24gYXJjaGl2ZSkNCiAgICBaaVgtMTJCIC0+IFJlbidQeSA4IChuZXcgbmV1dHJvbiBhcmNoaXZlKQ0KICAgICIiIg0KICAgIHJwYV9tYWpvcl9tYXAgPSB7DQogICAgICAgIGIiUlBBLTEuMCI6IDYsDQogICAgICAgIGIiUlBBLTIuMCI6IDYsDQogICAgICAgIGIiUlBBLTMuMCI6IDcsICAgIyBNYXliZSA2IGFzIHdlbGwsIGJ1dCB3ZSdsbCByZWZpbmUgaXQgbGF0ZXIuDQogICAgICAgIGIiUlBBTjMuMCI6IDgsDQogICAgICAgIGIiWmlYLTEyQSI6IDgsDQogICAgICAgIGIiWmlYLTEyQiI6IDgsDQogICAgfQ0KICAgIGZvdW5kID0gTm9uZQ0KICAgIGZvciBmbmFtZSBpbiBvcy5saXN0ZGlyKGdhbWVfZGlyKToNCiAgICAgICAgaWYgbm90IGZuYW1lLmVuZHN3aXRoKCIucnBhIik6DQogICAgICAgICAgICBjb250aW51ZQ0KICAgICAgICBmcGF0aCA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgZm5hbWUpDQogICAgICAgIHRyeToNCiAgICAgICAgICAgIHdpdGggb3BlbihmcGF0aCwgInJiIikgYXMgZjoNCiAgICAgICAgICAgICAgICBoZWFkZXIgPSBmLnJlYWQoOCkNCiAgICAgICAgICAgIGZvciBtYWdpYywgbWFqb3IgaW4gcnBhX21ham9yX21hcC5pdGVtcygpOg0KICAgICAgICAgICAgICAgIGlmIGhlYWRlci5zdGFydHN3aXRoKG1hZ2ljKToNCiAgICAgICAgICAgICAgICAgICAgIyBXZSBrZWVwIHRoZSBoaWdoZXN0IG1ham9yIGZvdW5kLg0KICAgICAgICAgICAgICAgICAgICBpZiBmb3VuZCBpcyBOb25lIG9yIG1ham9yID4gZm91bmQ6DQogICAgICAgICAgICAgICAgICAgICAgICBmb3VuZCA9IG1ham9yDQogICAgICAgIGV4Y2VwdCBFeGNlcHRpb246DQogICAgICAgICAgICBwYXNzDQogICAgcmV0dXJuIGZvdW5kDQoNCg0KZGVmIGRldGVjdF9yZW5weV9tYWpvcihnYW1lX3BhdGgpOg0KICAgICIiIg0KICAgIERldGVjdHMgdGhlIG1ham9yIFJlbidQeSB2ZXJzaW9uICg2LCA3LCBvciA4KSBmcm9tIHRoZSBnYW1lIHBhdGguDQogICAgZ2FtZV9wYXRoIGNhbiBiZSB0aGUgZ2FtZSdzIHJvb3QgZm9sZGVyIG9yIHRoZSDigJxnYW1lL+KAnSBzdWJmb2xkZXIuDQogICAgIiIiDQogICAgIyBOb3JtYWxpemU6IHdlIHdhbnQgdGhlIOKAnGdhbWUv4oCdIGZvbGRlcg0KICAgIGlmIG9zLnBhdGguYmFzZW5hbWUoZ2FtZV9wYXRoKSA9PSAiZ2FtZSI6DQogICAgICAgIGdhbWVfZGlyID0gZ2FtZV9wYXRoDQogICAgZWxzZToNCiAgICAgICAgY2FuZGlkYXRlID0gb3MucGF0aC5qb2luKGdhbWVfcGF0aCwgImdhbWUiKQ0KICAgICAgICBpZiBvcy5wYXRoLmlzZGlyKGNhbmRpZGF0ZSk6DQogICAgICAgICAgICBnYW1lX2RpciA9IGNhbmRpZGF0ZQ0KICAgICAgICBlbHNlOg0KICAgICAgICAgICAgZ2FtZV9kaXIgPSBnYW1lX3BhdGggICMgd2UgdHJ5IGRpcmVjdGx5DQoNCiAgICBpZiBub3Qgb3MucGF0aC5pc2RpcihnYW1lX2Rpcik6DQogICAgICAgIHByaW50KCJFUlJPUjogZGlyZWN0b3J5IG5vdCBmb3VuZDoge30iLmZvcm1hdChnYW1lX2RpcikpDQogICAgICAgIHN5cy5leGl0KDEpDQoNCiAgICAjIDEuIHNjcmlwdF92ZXJzaW9uLnR4dCAocHJpb3JpdHkgYnV0IG9wdGlvbmFsKQ0KICAgIG1ham9yID0gZGV0ZWN0X2Zyb21fc2NyaXB0X3ZlcnNpb24oZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgIHJldHVybiBtYWpvcg0KDQogICAgIyAyLiBBcmNoaXZlcyAucnBhIChSZWxpYWJsZSBzaWduYXR1cmVzIGZvciBSZW4nUHkgOCkNCiAgICBtYWpvciA9IGRldGVjdF9mcm9tX2FyY2hpdmUoZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgICMgUlBBLTMuMCBjYW4gYmUgNiBvciA3OyB3ZSByZWZpbmUgaXQgd2l0aCB0aGUgLnJweWMgZmlsZXMuDQogICAgICAgIGlmIG1ham9yID09IDc6DQogICAgICAgICAgICBycHljX21ham9yID0gZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2RpcikNCiAgICAgICAgICAgIGlmIHJweWNfbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgICAgICAgICAgcmV0dXJuIHJweWNfbWFqb3INCiAgICAgICAgcmV0dXJuIG1ham9yDQoNCiAgICAjIDMuIC5ycHljIGZpbGVzICh2ZXJ5IHJlbGlhYmxlIGZvciBSZW4nUHkgNiBhbmQgN"
+    <nul set /p="ywgYnV0IGRvIG5vdCBkaXN0aW5ndWlzaCBiZXR3ZWVuIDcgYW5kIDgpOg0KICAgIG1ham9yID0gZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2RpcikNCiAgICBpZiBtYWpvciBpcyBub3QgTm9uZToNCiAgICAgICAgcmV0dXJuIG1ham9yDQoNCiAgICAjIDQuIFRleHQgZmlsZXMgaW4gdGhlIHJvb3QgZm9sZGVyIChtYXkgY29udGFpbiB2ZXJzaW9uIGluZm8sIGVzcGVjaWFsbHkgZm9yIFJlbidQeSA4KToNCiAgICBtYWpvciA9IGRldGVjdF9mcm9tX2V4ZWN1dGFibGUoZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgIHJldHVybiBtYWpvcg0KDQogICAgcmV0dXJuIE5vbmUNCg0KDQpkZWYgbWFpbigpOg0KICAgIGlmIGxlbihzeXMuYXJndikgPCAyOg0KICAgICAgICBwcmludCgiVXNhZ2U6IHt9IDxnYW1lX3BhdGg+Ii5mb3JtYXQoc3lzLmFyZ3ZbMF0pKQ0KICAgICAgICBzeXMuZXhpdCgxKQ0KDQogICAgZ2FtZV9wYXRoID0gc3lzLmFyZ3ZbMV0NCg0KICAgIG1ham9yID0gZGV0ZWN0X3JlbnB5X21ham9yKGdhbWVfcGF0aCkNCg0KICAgIGlmIG1ham9yIGlzIE5vbmU6DQogICAgICAgIHByaW50KCJFUlJPUjogaW1wb3NzaWJsZSB0byBkZXRlY3QgUmVuJ1B5IHZlcnNpb24gaW4gOiB7fSIuZm9ybWF0KGdhbWVfcGF0aCkpDQogICAgICAgIHN5cy5leGl0KDEpDQoNCiAgICBpZiBtYWpvciBub3QgaW4gKDYsIDcsIDgpOg0KICAgICAgICBwcmludCgiRVJST1I6IHVuZXhwZWN0ZWQgUmVuJ1B5IHZlcnNpb24gZGV0ZWN0ZWQgOiB7fSIuZm9ybWF0KG1ham9yKSkNCiAgICAgICAgc3lzLmV4aXQoMSkNCg0KICAgIHByaW50KG1ham9yKQ0KDQoNCmlmIF9fbmFtZV9fID09ICJfX21haW5fXyI6DQogICAgbWFpbigpDQo="
+)
+
+call :pwsh_exp "!renpyvers2.%LNG%!..." "%detect_renpy_version%"
+if not exist "%detect_renpy_version%" (
+    call :elog "%NOK%"
+    call :elog .
+    call :elog "!FCREATE.%LNG%! %YEL%%detect_renpy_version%%RES%. !UNACONT.%LNG%!"
+    call :elog .
+    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+    call :exitn 3
+) else (
+    echo "%PYTHONGAME%" "%detect_renpy_version%" "%WORKDIR%" >> "%UNRENLOG%"
+    "%PYTHONGAME%" "%detect_renpy_version%" "%WORKDIR%" > "%TEMP%\renpy_version.tmp"
+    set /p renpyversion=<"%TEMP%\renpy_version.tmp"
+    del "%TEMP%\renpy_version.tmp"
+    if not defined RENPYVERSION (
+        call :elog "%NOK%"
+        call :elog .
+        call :elog "    !renpyvers3.%LNG%!"
+        call :elog "    !renpyvers4.%LNG%!. !UNACONT.%LNG%!"
+        call :elog .
+        pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+        call :exitn 3
+    ) else (
+        call :elog "%OK%" "!renpyvers1.%LNG%! %YEL%!renpyversion!%RES%"
+    )
+)
+echo del /f /q "%detect_renpy_version%" >> "%UNRENLOG%"
+del /f /q "%detect_renpy_version%" %DEBUGREDIR%
+
+set "renpyvers5.en=You have launched %SCRIPTNAME% but Ren'Py %renpyversion% is found. Please use UnRen-legacy.bat instead."
+set "renpyvers5.fr=Vous avez lancé %SCRIPTNAME% mais Ren'Py %renpyversion% a été trouvé. Veuillez utiliser UnRen-legacy.bat à la place."
+set "renpyvers5.es=Ha iniciado %SCRIPTNAME% pero se ha encontrado Ren'Py %renpyversion%. Utilice UnRen-legacy.bat en su lugar."
+set "renpyvers5.it=Hai avviato %SCRIPTNAME% ma è stato trovato Ren'Py %renpyversion%. Usa invece UnRen-legacy.bat."
+set "renpyvers5.de=Sie haben %SCRIPTNAME% gestartet, aber Ren'Py %renpyversion% wurde gefunden. Bitte verwenden Sie stattdessen UnRen-legacy.bat."
+set "renpyvers5.ru=Вы запустили %SCRIPTNAME%, но найден Ren'Py %renpyversion%. Пожалуйста, используйте UnRen-legacy.bat вместо этого."
+set "renpyvers5.zh=您已启动 %SCRIPTNAME% 但检测到 Ren'Py %renpyversion%。请改用 UnRen-legacy.bat。"
+
+set "renpyvers6.en=You have launched %SCRIPTNAME% but Ren'Py %renpyversion% is found. Please use UnRen-current.bat instead."
+set "renpyvers6.fr=Vous avez lancé %SCRIPTNAME% mais Ren'Py %renpyversion% a été trouvé. Veuillez utiliser UnRen-current.bat à la place."
+set "renpyvers6.es=Ha iniciado %SCRIPTNAME% pero se ha encontrado Ren'Py %renpyversion%. Utilice UnRen-current.bat en su lugar."
+set "renpyvers6.it=Hai avviato %SCRIPTNAME% ma è stato trovato Ren'Py %renpyversion%. Usa invece UnRen-current.bat."
+set "renpyvers6.de=Sie haben %SCRIPTNAME% gestartet, aber Ren'Py %renpyversion% wurde gefunden. Bitte verwenden Sie stattdessen UnRen-current.bat."
+set "renpyvers6.ru=Вы запустили %SCRIPTNAME%, но найден Ren'Py %renpyversion%. Пожалуйста, используйте UnRen-current.bat вместо этого."
+set "renpyvers6.zh=您已启动 %SCRIPTNAME% 但检测到 Ren'Py %renpyversion%。请改用 UnRen-current.bat。"
+:: Check to ensure you are using the correct UnRen version
+if %renpyversion% GEQ 8 (
+    call :elog .
+    call :elog .
+    call :elog "!renpyvers6.%LNG%!"
+    call :elog .
+    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+    call :exitn 3
+)
+endlocal & set "RENPYVERSION=%renpyversion%"
+exit /b
+
+
+:: elog  —  Enhanced echo with optional no-newline mode
+:elog
+setlocal EnableDelayedExpansion
+if "%DEBUGLEVEL%" GEQ 1 (
+    set "arg2=%~2"
+    set "arg2=!arg2:(=^(!"
+    set "arg2=!arg2:)=^)!"
+    echo arg2=!arg2! >> "%UNRENLOG%"
+)
+if "%~1" == "-n" (
+    <nul set /p="[2K[1000D%~2 %~3"
+    endlocal & set "PREVMOD=%~2" & set "PREVMSG=%~3"
+    exit /b
+)
+
+set "msg=%~1"
+set "msg2=%~2"
+
+:: Calculation of cleanmsg (without ANSI codes)
+if defined PREVMOD (
+    if defined msg2 (
+        set "cleanmsg=%~1 %PREVMSG% %~2"
+    ) else (
+        set "cleanmsg=%~1 %PREVMSG%"
+    )
+) else (
+    if defined msg2 (
+        set "cleanmsg=%~1 %~2"
+    ) else (
+        set "cleanmsg=%~1"
+    )
+)
+
+:: Strip ANSI codes from cleanmsg without `call set`
+for %%E in ("!RES:~0,1!") do (
+    set "cleanmsg=!cleanmsg:%%~E[90m=!"
+    set "cleanmsg=!cleanmsg:%%~E[91m=!"
+    set "cleanmsg=!cleanmsg:%%~E[38;5;208m=!"
+    set "cleanmsg=!cleanmsg:%%~E[92m=!"
+    set "cleanmsg=!cleanmsg:%%~E[93m=!"
+    set "cleanmsg=!cleanmsg:%%~E[95m=!"
+    set "cleanmsg=!cleanmsg:%%~E[96m=!"
+    set "cleanmsg=!cleanmsg:%%~E[0m=!"
+)
+
+:: Console display
+if "!msg!" == "." (
+    if defined PREVMOD (
+        <nul set /p="[2K[1000D!PREVMSG!"
+        echo.
+        if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
+    ) else (
+        echo.
+        if exist "%UNRENLOG%" >> "%UNRENLOG%" echo.
+    )
+    endlocal & set "PREVMOD=" & set "PREVMSG="
+    exit /b
+)
+
+if defined PREVMOD (
+    if defined msg2 (
+        <nul set /p="[2K[1000D!msg! !PREVMSG! !msg2!"
+    ) else (
+        <nul set /p="[2K[1000D!msg! !PREVMSG!"
+    )
+    echo.
+    if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
+    endlocal & set "PREVMOD=" & set "PREVMSG="
+    exit /b
+)
+
+if defined msg2 (
+    echo !msg! !msg2!
+) else (
+    echo !msg!
+)
+if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
+endlocal & set "PREVMOD=" & set "PREVMSG="
+exit /b
+
+
+:: Auto centering message (binary-search length, zero goto, zero call)
+:center
+setlocal EnableDelayedExpansion
+set "msg=%~1"
+set "cleanmsg=!msg!"
+for %%E in ("!RES:~0,1!") do (
+    set "cleanmsg=!cleanmsg:%%~E[90m=!"
+    set "cleanmsg=!cleanmsg:%%~E[91m=!"
+    set "cleanmsg=!cleanmsg:%%~E[38;5;208m=!"
+    set "cleanmsg=!cleanmsg:%%~E[92m=!"
+    set "cleanmsg=!cleanmsg:%%~E[93m=!"
+    set "cleanmsg=!cleanmsg:%%~E[95m=!"
+    set "cleanmsg=!cleanmsg:%%~E[96m=!"
+    set "cleanmsg=!cleanmsg:%%~E[0m=!"
+)
+set "s=!cleanmsg!"
+set "len=0"
+if defined s (
+    for %%P in (128 64 32 16 8 4 2 1) do (
+        if not "!s:~%%P,1!" == "" (
+            set /a "len+=%%P"
+            set "s=!s:~%%P!"
+        )
+    )
+    set /a "len+=1"
+)
+set /a "pad=(%NEW_COLS% - len) / 2"
+if !pad! LSS 0 set "pad=0"
+set "spaces=                                                                                                              "
+for %%N in (!pad!) do echo(!spaces:~0,%%N!!msg!
+endlocal
+exit /b
+
+
+:: Call :exitn for cleanup only or goto :exitn for ending script
+:exitn
+set "val=%~1"
+
+if exist "%TEMP%\b64decode.py" (
+    echo del /f /q "%TEMP%\b64decode.py" >> "%UNRENLOG%"
+    del /f /q "%TEMP%\b64decode.py" %DEBUGREDIR%
+)
+if exist "%TEMP%\choiceEx.py" (
+    echo del /f /q "%TEMP%\choiceEx.py" >> "%UNRENLOG%"
+    del /f /q "%TEMP%\choiceEx.py" %DEBUGREDIR%
+)
+
+if "%DEBUGLEVEL%" GEQ 1 (
+    echo === Variables === >> "%UNRENLOG%"
+    set >> "%UNRENLOG%"
+    echo === Variables === >> "%UNRENLOG%"
+)
+
+:: Restore modified configuration and we exit with the appropriate code
+"%SystemRoot%\System32\chcp.com" %OLD_CP% %DEBUGREDIR%
+
+:: Restore original console mode
+if not defined WT_SESSION (
+    echo "%SystemRoot%\System32\mode.com" con: cols=%ORIG_COLS% lines=%ORIG_LINES% >> "%UNRENLOG%"
+    "%SystemRoot%\System32\mode.com" con: cols=%ORIG_COLS% lines=%ORIG_LINES% %DEBUGREDIR%
+)
+
+if defined val exit !val!
+
+exit 0
+
 
 
 :extract_rpa
@@ -2167,14 +2999,13 @@ if "%UNRPYC_NEW%" == "n" (
     REM __version__ = 'v2.0.4'
     REM Modified to include Inceton + Version display.
     >"%decompcab%.b64" (
-        <nul set /p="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"
-        <nul set /p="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"
-        <nul set /p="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"
-        <nul set /p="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"
-        <nul set /p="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"
-        <nul set /p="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"
-        <nul set /p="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"
-        <nul set /p="u7Gb9wjUy260GVHMEA1EYgb3pDP65Dz2LieaEm4Ne/jbVHUO15/DPJ4YcU9X1cbL/RTmBqbbrC50WCv1A6OqL86Hjpt1L1LFt2S7oWyhzcJgIJ6u9j8HeRyHicRcvF/XyRm4PI/0IKmY3hDDW65uLct6FyoWe+WasZozJyOYZft5R9EhU7ewG/yWUbAkMReCYEM0Ax/Yy+H1y+B2mfFciSOd4oUldQahrctLDDEBhgFBItHXjXVh1RwGSBGVANDTycANbCjoX8zxhm9fPotN+KBfgvLMArPiIYhRiL7QPGtenSA8MAWifBSw8d0QBGbO7QCQaFYRtU99sM4Gij/Yd9U0L5W2HaMTeSS4eJKyc5saIF/hgn9K2K7xu6MYoKKGJtJyaUBh2JpjOPdpUFQWIl6KgMbHSgtADyFqBxTBSYVL4ZkxRsfv4v1vH0aopqJZvHLU4ukif7fQLBJoVsdt9gLQHtV7Supnaaj+20zMhPpwdAWuC3w9aTxDi1Afsgw8qzploQXkXNcm3YkFbmHDTHgFd2S/6xMO6whAAvkWRRI0993TfjK3utI615UB1B0LgpLhsIGCH1hmi6giN/jpvikuVuhTil/Ee/g9aBtMsbdIYQ8P5N4m9pRUprCWqRdeM8GSnTQ20m8zLGiOwhGLpCKY8g1cghBGeu2a38Tv/xjShrawvs20Z08yCfoxGTvvmTdnmZajrKywBZ05+n7UAuOxJG3UTxoJUENJy0yZmclrzpm0wmYC5BuxJg9j5fEHPF57HA359oD0XRwExqHCSP34xDuKA7vLgT21dXorXIAIXUjNMgEEfavJpuk5Uvg+CDdEA9xkXCS7ezLzEd5qqynnMVteldldyp4XFwqNuxBHn41LHTj0nV3sWdV5hC+osUc3SvkpgoyqrtFpPndW5HnsrltfFf9CtxgY/LnLKpWYBK4ugbQHSAgMeb8XRgfBplrV9Ld2dwdShaRO3rQVGEc0bAijTy0ap5DR0Tv4XpSzd+vuIrV6cAcV+q6UOgAMyeUpmrCSzZ3Hi7msHDa2rHU+d3BWZ2b3aZLIR+HcDi1uN0WfJYRL8cUnHSTC2s6y4rUoMYMzkWX43uMnTRS2vi8Agj15DeAVpuARJs5RsieiZOm+6QRbUG85O0PjdNMu27AfP2pKuI/rSUt7XG6p2Op3pBLT5h1OyaK6nzjbAE28r8DVLdgWa58X/Aw=="
+        <nul set /p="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"
+        <nul set /p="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"
+        <nul set /p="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"
+        <nul set /p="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"
+        <nul set /p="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"
+        <nul set /p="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"
+        <nul set /p="aEdQYcU1EoueTuQgCoFk5Pjxw9c63ziww1rmFBUjiIokocpwBoWWFxDgZYXy106mtctwVxi1jDawVjGlNKoafg0s5gfvIHTUPOGFezwoJVZOrX2I9GshKWiJ1z4r+nCgAyLq0CIxTKT+wb+nyrgh1GJughqfcjyasBCJG2jxfCg+hNBs6CYRBuRKkS1tMhMHNdnCfIICpI+EA79E+bCH9tAGIhEUDrBcvziHcjvYDh3EQfrI2stZzrSATmGLtP8LQPS86HnR8/rnQBl6rMwHDVxqOc6XK8YhivTT8/NidAagw3V/AYYU8cAjfUwoBLxDLG4F4W9d23FmmlaWVhoS2vpzWWkSw4pbDzAMhGUzESKw3I4qntGbd3bRVZkNhHpXijy4A17/NaN7EITUgmbiwBXdhPhoWBsfD+LiEW1WiUacFEhX999V1dyADVKmx0boTmYBGfH/JZxd/VZfy9hG9mc4ZkAGtSdbzjVFFfKulRUQQyy7nizZ4U3YO+wfLJO+ukht8bd5qyDBTemVlgYhsQf7UOsgAwLbY/CSyhCwxPM1lC301jZVxYViJN+2fGXk1K6qnt+msB0iMgfnZSwtlyfG5fuOT8Rn9hU0Hw0h8fzbTtDSLJDoyeNAQhEJz/Mvi+98PbFCQLeK2+PXjszFMVyLlzcxW5xsCXj79iuIr2MUft4CtKQM4tanqTG3DiL/Yrgke3Hs9NTVjb/rYuqDhakOyX4lv6sbqsUGFe1/leI9SV8ja5jFSiZe8v1C7PSb50PyzvD+wyl2nk+pKA2WtRsKfnFlH6K5OSwzXCAaA//GFb8Aln0KIhO+VwxbPr5ggCJQ39KzmR0bYsxLmQbAv4KMJrYhlUFHx2h4Xznu0XqKbdL+Hb1tL7iEE8wQcTUyMYSur7H1f0ID38aOJgoRNMEX0J1KanXYhRdgoFnuOTJc1fvj3ou155C4sFZBVLhI/DZEd4eUYWAwcEP2pbuoogIWgZAYJ5KBwdYNypy39e0NsgsOfLLM8O3IbLv38GJTHeYSEHJPg+zqC/TW3hNuoESrk9L8Msb39R80JhchL+LcXLBeGzt/cLKSXA0X7KIuyqLLVOEmXKKLuijNnsWMkPRx5uL3+I7/+qpZvJEbVW7/o5h5YM+w+Gjx2BEdRfBLq4pTBgePzTzBxXKO8fUbJ/kRMMkSLTuMMiGybRaiLCkuS/eL4y9AlsawIpixPBxVd2RZgs2Hmw3wEM9+ozxGAyETmkXxCf89W0qQAhyIr0/nYQOIcIZrgeKhGltv+AFECD6xl3UCmq6zzDPGANVuw5hmLEvuRvFFUPKUYfvg9fWaCR6L8s0DZXKP+zgpMZRsWTXaaZSrFbkI8FOC5llbCebt2miMUVC9pwoX05+NLMrhywVW+/BKnMPxmsR+riEsFDYu8qyQy8BkhnLtR11d0B0Ybl6V5XtHDqVcVscquQPA4UiiAbvgSA4A2hgkJoSLklyAop6fvyQEpjJIYpNNJiofm7MKeNZpQyNqbh4uV1RwJbSzlY9CwtCKxnF8XlAF7yu8D4gFkQ9hVkvvxqwaHVdJEvEOT/XbcTAon2SYBJQrdRlPRuMmESwD5vRMmooFuUa28zjx+wv9YAccEQgtVoIGNyFOZsX6hOk9A3v2CvXmVZK2Hi2yMqBe7xecy0xZDGPhgiSL4F5DE1xPe0TJL7HnG1kX2zkXOEdhcbE5J41c2H9q3NKYsgZ7SFWC050GhenT952QoXjKP/nDBlf/nerhFXLlPFlLi3o22Sr//irQ/D/z3spC8pNu+ATKH6X+ij/8raWpq17TjpFnpohwYCSbS1EinwaizB+V2cfWlYIYPoCrRx/febqctQH/B1yK1CYZiiKOL8wgBUDq92n4VlZ4jj2nsETSl5KYM0vgijbl1DGxcu7zDoMSY2dqqA3p1uPJEWVvjPFriig0X/SZEryPgZVIJsQJmUdVA4NnuJwBOp+k1hSgl9NUOHX0gt54m4e3OeMVyLDa+2QkpndbQuFvphn/0JRBF4kmU0Ol2mh6QYXR4AmmUUQgqwlEMc234H1MjeH50kV+FgaTkcjuC8U6zUx6QfkFHrJ6nOvsqRhLjetLkh42beMtDYlrNwQFCRMWyMtyUIfATJcsdttIbmzdhWPw0D/s25pvPs+KT+sUNbGvV0z0fvt7vUGY1L95otciP5HtzkDqdyvUN0hYr9xiT04LnJA4MC3YkGm6Mme7lgO8FgQMEK44K6IQmkRmpiZZZcFNUhiM1eiWfRIUuaR9wEXHPGk55Wtl9QXrte3LIgWBjzwWILA738LYDBwIVNpB5wv/I5ni6mF95w94w08p/apqhel6QS1Bltri1pmkaQhN6mIGEnsSyar1vU8/AbadOm+kF3UJf97yGAdJyDb7au6mf40uPZjTzF1jBxmMFCiVwlWJNiKXHrtYa44KG7bmqQjz1h4g0ltAzaKjigCFQk9cUEjpJAVTvYTsaGLtVPnLG2e1HZFRVL/p38GOGDzX2gSdkekzfpUD9WCReOwg28IEqLT4JCTSidhq67knb8otD4/bCDRxbVdjJjjsi1gdYVA0XbSJkyGuHfnebqbW3LOgRQL0/ab2xr/XgejHGAD+wUZkiLnTK8BxQo9yR/Hhl28OYiMNysAT1nbG7wU764otbHUiSW4Jao+gB2SRVG2WLQZ4jjEB0QvNmz799o1gNBpEWrxPWCgbwQMLMX9TL0UGQNjTW+ob05vzisLl62L6LfGfxNiM3KfNaClHODvyelOizjnHR6i1PBiWhDkRmQdmEvjai5/4FwuHfJgk3VJY6AskycbebqKVyjYY6GwT4WwUXq7WcNfKnnvCCS296MS+7hYeGtpxOYTEE6GlOudIeEBq2B6He4ybaIEXJZMXRXfA6nztSLbEYCTtuy6FS/mgUZGXdPy1wYvwe/8FZ7vzcrW/q+GlB+C+DV7ZQmWsmRtoxUW1/a1w8xf6bmXqwBFVGmmdnygQE7AxYd5jkG0d7TUHn5Cc+PVxo0vBQQYefRH35p9fKCPj82vqWsMvxmO4x47/G/1v9H+665DwB49DzKCr4XOBTIjlMh0fanlMDniADsxBAagm/cksaiO2XeHKX8o00VWy0FSjWlANu3jKoHLk3axzz2He9QTgYDEZpp4dBOb6fOxB2UwkhH+Hpo/S6ykLgqKGUaiSC6X2NkAVU7BxA8p7aEDetO31PdO2RxElLq9H3UURmonLRAMB/jWBFizFiTUfFCEYtZ+jR8WgzMuA0xsliR1bOz75g1RcCssTVn9d/tqDW8H3+dXTrprEv3S6OtZKa7ulFf1ZWor8p8/eMkqkhgRaIUt5sH8O5tJ38y1vxe1TWkkpAliXPlGTsfigi0Ve1Z/9yK1/8ZQcfJe1y6P9l3foQZ0R6vkbDrfL6OtCTOmvCvcCkLndRL/kAJsaDuvmdR8upvcQvb6nn4RP/7vONwBzVQViwn2AerP9M2VKTb368jCN0+MArgoA+Jqv0vvnZY5jNBMBP5csovxjs2CuMgzM+y97o3mO+A5x7Hbc7TX0b5ob7f8XHNytUvuq86s/k3KEgTpHxc/WbzL7vrfxFwj6qp9xgTsGoLB7+JvE++YQHsk9DsZ+oA9Je7WBGPpfXZXo2A8JxdmAFbWlyYG+XN9lDmqz4lNt15maCtO1keHLXMONFEJQoWNvbzSLy+J6O992PCY7dDpti4OZIyU0A8i1wCbmopqOUmKfX7pl3OyYixzAGMeAIjTM2vreysZcBnnMfILcw2kqNoKGtEHrNWV8HgO9ZXHo/dJgwnRjjAxqgEDzKSZKWoXpnplqumO964GmQ0frMSEGWScFY6Akk4p5cbEW6UCEQSkt7sMSe76/ASJLjtyar0FZYpoYJCVc0JGk52qwCeMeUoD2y3VhpUmtki5ei6uB+a995FqQjZwoYUhNpGRBZMf6S7OkFaSDNey+pVMO58aJRXqTMOhmCSRpZIxXhppY1yQ4gkW4TDciySsyblcA8znGnJE+q4vjiDvTsxUWkb/iBRLUFeUVfXvn4l6x4Ao868pQMI+xByH+bWbqmavYni+wQDD9zkOoCBhmvrgIoCQF7YTyaG/0AeumMDdxMjHGQzI3vIRTEHAUBjhss7PY5Ge6Zrp/MbhU0Ra/TU2CoXXt4GLse0Pyq8viaDWGyJ3LjY8XNxKFABRiARmVtvnURezYGKm7hPiojxcBrr9UEqH6T20+/yaXFCbdaLtICoHQYrgQM/QdoNmBXn+HY6Rl6eN7+b21Z/Cl+pnuX+kvkXEZ0No3b+rVfP+Xac5ZEyedQ6n2zPC6OmrOZEq/o/LR9z5JCVbsLwZAoOls7gAJquppHxymNmpOB3LM7B1+9sFexbqKqBTNL3kcodFbX02fLeWt+nKvMZjsJvtAX8DQ06A3MssRPmppjYng3UoCqAMURn+dhNLzJJIkwNvlyVoAaDRHCivmlG+gFaJg0D1WsInGzJxM5jukuvkgoItuxgey4oFZQbvluY01F6SDKsvuzegnl3Tzd5jmk14X7l7t+mmSe7trMRdQ5HG9fqbck9vdBnmT/trZE76tfvu/nsu1yPHls73oW098Qch2uLj+3hwUgOCZy3IrwM5WXk/hNThH7n76vP3h8Thf8ePJCaPF+vIn8KVa+skBS6S1OWk+ULb40/+L+0jQvd6iQzWpFt+6pdnLo02f19lqzd6wA5gcpcVWgPp3SJVjFtgFnb0IooxC9ZNqgaYZLgK/Dt3DZ0NYTqOZlTwL2Ea6no42RMGm/uKLibFyi5oxGN8DWHpeslcsVB9mVqYgj3LZr3ciWAtdlzKfR7c7T49ZBgwsWCbHTNtNVLc25mMPYWOeVv9rq4gNCGYUNIOFHb8i7LiZ2hOGN3pErrC2en7oHYmBddixmeJlmN59KqYhm3UT7Rd102dkRNYLM9gdn6yU0r7Q3hdMVBSP38UUOb3/LtYpjyh0LVQGMQLI3sa29EkTwjcWzIxu2FZUe8XjhvkrAzMZjPAdqedwS8A+j1DDlApu2ePPaRFkHYpi8GMCQdUNyudCBqZWBhjsY1oN/NkWkLuTDNom2mKPQ9F67TWyTgSk3JlZ9RpokuNgPybEJg4h4nRYBsm5YASLl+X+/mN4iyTJAgdEkji8eexn/bX9nB37CFKhg9eY2J+234v2pymetWqZuY6tzR1ai4Gzj6+8QKFo5lD/8/f/v1bURm+tbz+7Pu6nBJoQdFDiK4y7D1RNDtyHQkdkDv/mWZjjWu4Fa+TeHUa4ubHCHxvKfDcLeyrRszv/bANHtL5QqEdTijGN8GhqVp00GKTiLBRGAjhnFXsBYJmRhiHFV63kspvMXp2g4HUZU3vr0pNQAgsKByfF3S40XaNZklFnZc1SwWfHQpOARdBIdgCyQoWQSKAcULG7XALMSe6gaxlIlsko7YBVudOuxsXdXXNg5RZiFpdLRkQBFJhBEwGmnt5ftuA8MxiGqTbDEJY3jTHg/449hGQNlz6SzYOEA5einoazXbpcLBMzOHdnR37/KpqQbqHkJ8L+8vB5WZAhEMv5nkUxymbwIAWEl2CipJrZfhti2FEbFqr2HupOXfdH29F2hjYFm9HSwx5jKyk40ff/AchPlHg/hdJUkCfPTz670qXvpTA/fK3vVxSu/cTt3fqTUbDr+JJQ/eFWEBBZg98zFq6vEtZboklZKk/+VQhgcFqQakxNil3nIVkWEHuVfaCPDVVC8p5yFlExuShEKvY91rDbWsohWziX1qeqcmEbhW9o0iM9jNLcoX5OmluJGy9v8815OXefmV5gE5mtlaY8W03vqUD8ZXk4Cfd6oe7L2SbrOOr6b2232FkNwGPl6tbEsnJkrXJHR7N639ipXR0IWRHpSeYsDyvLvsPYtwyptRRKRDAJK3YKfIpIFBRumxjf//4NlAMSVhG2al0Xt20hftZqOMpNpO7yU4GR6RNjTXVKH1hjyR7Cw7Oi95WFnie4heHJAmNfHFxy66k7+SyuwOKVsOG47RgK2jKAhugOtzqLyvR0FUNAoIArXydtcv6fg6pWYamf+9Z4UXDEbxM/PsBedFvZY/fuMq4FFdRsscwsjkuEzjPBIeAASjimIB/QULgalo+sIlOf7scke3G7jljxuGXDLTB7ESsjC/kygpjAFw=="
     )
 
     set "OFFSET="
@@ -2243,77 +3074,89 @@ call :elog .
 call :elog "!decm8.%LNG%!..."
 
 if %PROCESSALL% EQU 0 (
-    set "prevDir="
-    for /R "game" %%f in (*.rpyc) do (
-        set "currDir=%%~dpf"
-        set "error=0"
-        set "rpycname=%%~nf"
-    	set "rpyfile=%%~dpnf.rpy"
-    	set "relativerpy=!rpyfile:%WORKDIR%\game\=!"
-    	set "relativePath=%%f"
-    	set "relativePath=!relativePath:%WORKDIR%\game\=!"
-        set "size=%%~zf"
-
-        if not "!prevDir!" == "!currDir!" (
-            call :elog .
-            call :elog "!MTITLE.%LNG%! %YEL%!currDir!%RES%"
-            set "prevDir=!currDir!"
+    if "%UNRPYC_NEW%" == "y" (
+        if "%OPTION%" == "6" set "OPTION=4"
+        if "%OPTION%" == "4" (
+            echo %PYTHONSYST% "%unrpycpy%" --unren %OFFSET% --try-harder "game" >>"%UNRENLOG%"
+            %PYTHONSYST% "%unrpycpy%" --unren %OFFSET% --try-harder "game"
+        ) else (
+            echo %PYTHONSYST% "%unrpycpy%" --unren %OFFSET% "game" >>"%UNRENLOG%"
+            %PYTHONSYST% "%unrpycpy%" --unren %OFFSET% "game"
         )
+    ) else (
+        set "prevDir="
+        for /R "game" %%f in (*.rpyc) do (
+            set "currDir=%%~dpf"
+            set "error=0"
+            set "rpycname=%%~nf"
+        	set "rpyfile=%%~dpnf.rpy"
+        	set "relativerpy=!rpyfile:%WORKDIR%\game\=!"
+        	set "relativePath=%%f"
+        	set "relativePath=!relativePath:%WORKDIR%\game\=!"
+            set "size=%%~zf"
 
-    	if not exist !rpyfile! (
-    		call :elog -n "%EMPTY%" "!decm9.%LNG%! %YEL%!rpycname!.rpyc%RES% - %YEL%!size!%RES% !UNIT.%LNG%!"
-    		if "%OPTION%" == "7" (
-    			echo %PYTHONSYST% "%unrpycpy%" %OFFSET% --try-harder "%%f" >>"%UNRENLOG%"
-    			%PYTHONSYST% "%unrpycpy%" %OFFSET% --try-harder "%%f" >>"%UNRENLOG%" 2>&1
-    			set "error=!errorlevel!"
-    		) else (
-    			echo %PYTHONSYST% "%unrpycpy%" %OFFSET% "%%f" >>"%UNRENLOG%"
-    			%PYTHONSYST% "%unrpycpy%" %OFFSET% "%%f" >>"%UNRENLOG%" 2>&1
-    			set "error=!errorlevel!"
-    		)
-            if !error! NEQ 0 (
-                call :elog "%NOK%" "!LOGCHK.%LNG%!"
-            ) else (
-                call :elog "%OK%"
+            if not "!prevDir!" == "!currDir!" (
+                call :elog .
+                call :elog "!MTITLE.%LNG%! %YEL%!currDir!%RES%"
+                set "prevDir=!currDir!"
             )
-    	) else if exist !rpyfile! if "%owrpy%" == "y" (
-    		if not exist "!rpyfile!.org" (
-                if %NOBACKUP% EQU 0 (
-                    call :elog -n "%EMPTY%" "!decm10.%LNG%! %YEL%!rpycname!.rpy%RES% !decm10a.%LNG%! %YEL%!rpycname!.rpy.org%RES%"
-        			copy /y "!rpyfile!" "!rpyfile!.org" %DEBUGREDIR%
-                    if !errorlevel! NEQ 0 (
-                        call :elog "%NOK%" "!LOGCHK.%LNG%!"
-                    ) else (
-                        call :elog "%OK%"
-                    )
+
+        	if not exist !rpyfile! (
+        		call :elog -n "%EMPTY%" "!decm9.%LNG%! %YEL%!rpycname!.rpyc%RES% - %YEL%!size!%RES% !UNIT.%LNG%!"
+                if "%OPTION%" == "6" set "OPTION=4"
+        		if "%OPTION%" == "4" (
+        			echo %PYTHONSYST% "%unrpycpy%" %OFFSET% --try-harder "%%f" >>"%UNRENLOG%"
+        			%PYTHONSYST% "%unrpycpy%" %OFFSET% --try-harder "%%f" >>"%UNRENLOG%" 2>&1
+        			set "error=!errorlevel!"
+        		) else (
+        			echo %PYTHONSYST% "%unrpycpy%" %OFFSET% "%%f" >>"%UNRENLOG%"
+        			%PYTHONSYST% "%unrpycpy%" %OFFSET% "%%f" >>"%UNRENLOG%" 2>&1
+        			set "error=!errorlevel!"
+        		)
+                if !error! NEQ 0 (
+                    call :elog "%NOK%" "!LOGCHK.%LNG%!"
+                ) else (
+                    call :elog "%OK%"
                 )
-            ) else if exist !rpyfile! if "%owrpy%" == "n" (
-                call :elog "%SKIP%"
-    		)
+        	) else if exist !rpyfile! if "%owrpy%" == "y" (
+        		if not exist "!rpyfile!.org" (
+                    if %NOBACKUP% EQU 0 (
+                        call :elog -n "%EMPTY%" "!decm10.%LNG%! %YEL%!rpycname!.rpy%RES% !decm10a.%LNG%! %YEL%!rpycname!.rpy.org%RES%"
+            			copy /y "!rpyfile!" "!rpyfile!.org" %DEBUGREDIR%
+                        if !errorlevel! NEQ 0 (
+                            call :elog "%NOK%" "!LOGCHK.%LNG%!"
+                        ) else (
+                            call :elog "%OK%"
+                        )
+                    )
+                ) else if exist !rpyfile! if "%owrpy%" == "n" (
+                    call :elog "%SKIP%"
+        		)
 
-    		call :elog -n "%EMPTY%" "!decm11.%LNG%! %YEL%!rpycname!.rpy%RES%"
-            if "%OPTION%" == "6" set "OPTION=4"
-    		if "%OPTION%" == "4" (
-    			echo %PYTHONSYST% "%unrpycpy%" --clobber %OFFSET% --try-harder "%%f" >>"%UNRENLOG%"
-    			%PYTHONSYST% "%unrpycpy%" --clobber %OFFSET% --try-harder "%%f" >>"%UNRENLOG%" 2>&1
-    			set "error=!errorlevel!"
-    		) else (
-    			echo %PYTHONSYST% "%unrpycpy%" --clobber %OFFSET% "%%f" >>"%UNRENLOG%"
-    			%PYTHONSYST% "%unrpycpy%" --clobber %OFFSET% "%%f" >>"%UNRENLOG%" 2>&1
-    			set "error=!errorlevel!"
-    		)
-            if !error! NEQ 0 (
-                call :elog "%NOK%" "!LOGCHK.%LNG%!"
-            ) else (
-                call :elog "%OK%"
+        		call :elog -n "%EMPTY%" "!decm11.%LNG%! %YEL%!rpycname!.rpy%RES%"
+                if "%OPTION%" == "6" set "OPTION=4"
+        		if "%OPTION%" == "4" (
+        			echo %PYTHONSYST% "%unrpycpy%" --clobber %OFFSET% --try-harder "%%f" >>"%UNRENLOG%"
+        			%PYTHONSYST% "%unrpycpy%" --clobber %OFFSET% --try-harder "%%f" >>"%UNRENLOG%" 2>&1
+        			set "error=!errorlevel!"
+        		) else (
+        			echo %PYTHONSYST% "%unrpycpy%" --clobber %OFFSET% "%%f" >>"%UNRENLOG%"
+        			%PYTHONSYST% "%unrpycpy%" --clobber %OFFSET% "%%f" >>"%UNRENLOG%" 2>&1
+        			set "error=!errorlevel!"
+        		)
+                if !error! NEQ 0 (
+                    call :elog "%NOK%" "!LOGCHK.%LNG%!"
+                ) else (
+                    call :elog "%OK%"
+                )
+        	) else (
+                call :elog "%SKIP%" "!decm9.%LNG%! %YEL%!rpycname!.rpyc%RES% - %YEL%!size!%RES% !UNIT.%LNG%!"
             )
-    	) else (
-            call :elog "%SKIP%" "!decm9.%LNG%! %YEL%!rpycname!.rpyc%RES% - %YEL%!size!%RES% !UNIT.%LNG%!"
-        )
 
+        )
     )
 ) else (
-    if %NOBACKUP% EQU 0 (
+    if %NOBACKUP% EQU 0 if "%owrpy%" == "y" (
         for /R "game" %%f in (*.rpy) do (
             set "rpyfile=%%~dpnf.rpy"
             set "rpycfile=%%~dpnf.rpyc"
@@ -2332,8 +3175,9 @@ if %PROCESSALL% EQU 0 (
 
     call :elog -n "%EMPTY%" "!decm13.%LNG%!..."
     set "clobber="
-    if %OVERWRITE% EQU 1 set "clobber=--clobber"
-    if "%OPTION%" == "7" (
+    if "%owrpy%" == "y" set "clobber=--clobber"
+    if "%OPTION%" == "6" set "OPTION=4"
+    if "%OPTION%" == "4" (
         echo %PYTHONSYST% "%unrpycpy%" %clobber% %OFFSET% --try-harder "game" >>"%UNRENLOG%"
         %PYTHONSYST% "%unrpycpy%" %clobber% %OFFSET% --try-harder "game" >>"%UNRENLOG%" 2>&1
         set "error=!errorlevel!"
@@ -3385,16 +4229,6 @@ timeout /T 2 >nul
 goto :eof
 
 
-:: Check if old registry key is present and require Administrator rights to remove it
-:check_old_reg
-echo %REGEXE% query "HKLM\Software\Classes\Directory\shell\Run%SCRIPTNAME%" >> "%UNRENLOG%"
-%REGEXE% query "HKLM\Software\Classes\Directory\shell\Run%SCRIPTNAME%" %DEBUGREDIR%
-if %errorlevel% EQU 0 (
-    set OLDREG=1
-) else (
-    set OLDREG=0
-)
-goto :eof
 
 
 :: Add entry to registry
@@ -3618,6 +4452,7 @@ goto :eof
 
 :: Replace batch file if updated an set relauch if needed
 :update_file
+goto :eof
 set "updating.en=Updating batch file: "
 set "updating.fr=Mise à jour du fichier batch : "
 set "updating.es=Actualizando archivo por lotes: "
@@ -3725,6 +4560,7 @@ goto :menu
 
 :: Verify if an update is necessary
 :check_update
+goto :eof
 :: This URL should point to a text file containing the latest version link
 set "upd_url=https://github.com/Lurmel/UnRen-forall/blob/main/UnRen-link.txt?raw=true"
 set "upd_link=UnRen-link"
@@ -3903,783 +4739,3 @@ timeout /T 2 >nul
 goto :eof
 
 
-:: Check if all files were downloaded successfully
-:check_all_files
-set "cfile.en=Verification that all files are present"
-set "cfile.fr=Vérification que tous les fichiers sont présents"
-set "cfile.es=Verificación de que todos los archivos están presentes"
-set "cfile.it=Verifica che tutti i file siano presenti"
-set "cfile.de=Überprüfung, ob alle Dateien vorhanden sind"
-set "cfile.ru=Проверка наличия всех файлов"
-set "cfile.zh=验证所有文件是否存在"
-
-set "cdwnld.en=Download the missing file from:"
-set "cdwnld.fr=Télécharger le fichier manquant depuis :"
-set "cdwnld.es=Descargar el archivo faltante de:"
-set "cdwnld.it=Scarica il file mancante da:"
-set "cdwnld.de=Fehlende Datei herunterladen von:"
-set "cdwnld.ru=Скачать недостающий файл с:"
-set "cdwnld.zh=从以下位置下载缺失的文件："
-
-call :elog -n "%EMPTY%" "!cfile.%LNG%!..."
-for %%F in (legacy current forall) do (
-    if not exist "%SCRIPTDIR%UnRen-%%~F.bat" (
-        call :elog "%NOK%" "%YEL%!FNOTFOUND.%LNG%! %YEL%UnRen-%%~F %RES%"
-        call :elog .
-        call :elog "!cdwnld.%LNG%! %RES%"
-        call :elog "%MAG%%URL_REF% %RES%"
-        call :elog .
-        pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-        call :exitn 3
-    ) else (
-        <nul set /p="."
-    )
-)
-
-:: Cleaning after an update
-set "BASENAMENONEW=%BASENAME:-new=%"
-if exist "%SCRIPTDIR%%BASENAMENONEW%-new.bat" (
-    if "%SCRIPTNAME%" == "%BASENAMENONEW%-new.bat" (
-        copy /y "%SCRIPTDIR%%BASENAMENONEW%-new.bat" "%SCRIPTDIR%%BASENAMENONEW%.bat" %DEBUGREDIR%
-    ) else (
-        del /f /q "%SCRIPTDIR%%BASENAME%-new.bat" %DEBUGREDIR%
-    )
-)
-del /f /q "%SCRIPTDIR%%BASENAMENONEW%.old" %DEBUGREDIR%
-
-call :elog "%OK%"
-exit /b
-
-
-:: Remove username from the log file.
-:remove_username
-setlocal enabledelayedexpansion
-set "templog=%UNRENLOG%.temp"
-
-call :elog -n "%EMPTY%" "!choicez.%LNG%!..."
-if exist "%UNRENLOG%" (
-    echo "%PWRSHELL%" -NoProfile -Command "(Get-Content -Raw -Path '%UNRENLOG%') -replace '(?i)\\Users\\[^\\]+', '\Users\XXX' | Set-Content -Path '%templog%' -Encoding UTF8" >> "%UNRENLOG%"
-    "%PWRSHELL%" -NoProfile -Command "(Get-Content -Raw -Path '%UNRENLOG%') -replace '(?i)\\Users\\[^\\]+', '\Users\XXX' | Set-Content -Path '%templog%' -Encoding UTF8" %DEBUGREDIR%
-    if !errorlevel! EQU 0 (
-        move /y "%templog%" "%UNRENLOG%" %DEBUGREDIR%
-        call :elog "%OK%"
-        timeout /T 2 >nul
-    ) else (
-        call :elog "%NOK%" "!LOGCHK.%LNG%!"
-        timeout /T 2 >nul
-    )
-) else (
-    call :elog "%NOK%" "!FNOTFOUND.%LNG%! %YEL%%UNRENLOG%%RES%"
-    timeout /T 2 >nul
-)
-
-endlocal
-exit /b
-
-
-:: Params:
-:: 1 - Message to display
-:: 2 - Choices list (e.g. "YN" for Yes/No)
-:: 3 - Default choice (e.g. "N" for No)
-:: 4 - Timeout in seconds (e.g. "10" for 10 seconds)
-:: 5 - Additional options (optional) (e.g. "-rawMsg" to not encapsulate the default choice in the choice list)
-:choiceEx
-setlocal enabledelayedexpansion
-set "choiceEx=%TEMP%\choiceEx.py"
-if not exist "%choiceEx%" if not defined ALREADYCREATED (
-    >"%choiceEx%.b64" (
-        <nul set /p="IyEvdXNyL2Jpbi9lbnYgcHl0aG9uDQojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQ0KDQppbXBvcnQgc3lzDQppbXBvcnQgdGltZQ0KaW1wb3J0IG1zdmNydA0KaW1wb3J0IGNvZGVjcw0KDQppZiBzeXMudmVyc2lvbl9pbmZvWzBdIDwgMzoNCiAgICBpbXBvcnQgY3R5cGVzDQogICAgIyBGb3JjZSBsYSBjb25zb2xlIFdpbmRvd3MgZW4gVVRGLTgNCiAgICBjdHlwZXMud2luZGxsLmtlcm5lbDMyLlNldENvbnNvbGVDUCg2NTAwMSkNCiAgICBjdHlwZXMud2luZGxsLmtlcm5lbDMyLlNldENvbnNvbGVPdXRwdXRDUCg2NTAwMSkNCg0KICAgICMgQ1JVQ0lBTDogRW52ZWxvcHBlIHN0ZG91dCBhdmVjIHVuIHdyaXRlciBVVEYtOA0KICAgIHN5cy5zdGRvdXQgPSBjb2RlY3MuZ2V0d3JpdGVyKCd1dGYtOCcpKHN5cy5zdGRvdXQpDQogICAgc3lzLnN0ZGVyciA9IGNvZGVjcy5nZXR3cml0ZXIoJ3V0Zi04Jykoc3lzLnN0ZGVycikNCg0KIyBHw6hyZSBsZXMgZGV1eCBQeXRob24gMiBldCAzDQppZiBzeXMudmVyc2lvbl9pbmZvWzBdIDwgMzoNCiAgICBtc2cgPSBzeXMuYXJndlsxXS5kZWNvZGUoJ2xhdGluLTEnKSBpZiBpc2luc3RhbmNlKHN5cy5hcmd2WzFdLCBzdHIpIGVsc2Ugc3lzLmFyZ3ZbMV0NCmVsc2U6DQogICAgbXNnID0gc3lzLmFyZ3ZbMV0NCg0KY2hvaWNlcyAgICAgPSBzeXMuYXJndlsyXQ0KZGVmYXVsdCAgICAgPSBzeXMuYXJndlszXQ0KdGltZW91dCAgICAgPSBpbnQoc3lzLmFyZ3ZbNF0pDQpyYXcgICAgICAgICA9IChsZW4oc3lzLmFyZ3YpID4gNSBhbmQgc3lzLmFyZ3ZbNV0gPT0gIi1yYXdNc2ciKQ0KDQppZiByYXc6DQogICAgZGlzcGxheSA9IG1zZw0KZWxzZToNCiAgICBkaXNwID0gWyJbJXNdIiAlIGMgaWYgYyA9PSBkZWZhdWx0IGVsc2UgYyBmb3IgYyBpbiBjaG9pY2VzXQ0KICAgIGRpc3BsYXkgPSAiJXMgKCVzLCB0aW1lb3V0ICVzcykgOiAiICUgKG1zZywgJy8nLmpvaW4oZGlzcCksIHRpbWVvdXQpDQoNCnN5cy5zdGRvdXQud3JpdGUoZGlzcGxheSkNCnN5cy5zdGRvdXQuZmx1c2goKQ0KDQplbmQgPSB0aW1lLnRpbWUoKSArIHRpbWVvdXQNCnJlc3VsdCA9IGRlZmF1bHQNCg0Kd2hpbGUgdGltZS50aW1lKCkgPCBlbmQ6DQogICAgaWYgbXN2Y3J0LmtiaGl0KCk6DQogICAgICAgIGtleSA9IG1zdmNydC5nZXR3Y2goKQ0KICAgICAgICBpZiBrZXkgPT0gIlxyIjogICMgRW50ZXINCiAgICAgICAgICAgIGJyZWFrDQogICAgICAgIGtleSA9IGtleS51cHBlcigpDQogICAgICAgIGlmIGtleSBpbiBjaG9pY2VzOg0KICAgICAgICAgICAgcmVzdWx0ID0ga2V5DQogICAgICAgICAgICBicmVhaw0KICAgIHRpbWUuc2xlZXAoMC4wNSkNCg0Kc3lzLnN0ZG91dC53cml0ZShyZXN1bHQpDQpzeXMuc3Rkb3V0LndyaXRlKCJcbiIpDQpzeXMuZXhpdChjaG9pY2VzLmluZGV4KHJlc3VsdCkgKyAxKQ=="
-    )
-    if defined PYTHONSYST (
-        echo %PYTHONSYST% "%TEMP%\b64decode.py" "%choiceEx%.b64" "%choiceEx%.tmp" >> "%UNRENLOG%"
-        %PYTHONSYST% "%TEMP%\b64decode.py" "%choiceEx%.b64" "%choiceEx%.tmp" %DEBUGREDIR%
-    ) else (
-        echo "%PWRSHELL%" -NoProfile -Command "& { [IO.File]::WriteAllBytes('%choiceEx%.tmp', [Convert]::FromBase64String([IO.File]::ReadAllText('%choiceEx%.b64')))}" >> "%UNRENLOG%"
-        "%PWRSHELL%" -NoProfile -Command "& { [IO.File]::WriteAllBytes('%choiceEx%.tmp', [Convert]::FromBase64String([IO.File]::ReadAllText('%choiceEx%.b64')))}" %DEBUGREDIR%
-    )
-    echo move /y "%choiceEx%.tmp" "%choiceEx%" >> "%UNRENLOG%"
-    move /y "%choiceEx%.tmp" "%choiceEx%" %DEBUGREDIR%
-    del /f /q "%choiceEx%.b64" >> "%UNRENLOG%"
-    del /f /q "%choiceEx%.b64" %DEBUGREDIR%
-    set "alreadycreated=1"
-)
-
-echo "%PYTHONGAME%" "%choiceEx%" "%~1" "%~2" "%~3" "%~4" "%~5" >> "%UNRENLOG%"
-"%PYTHONGAME%" "%choiceEx%" "%~1" "%~2" "%~3" "%~4" "%~5"
-
-endlocal & set "ALREADYCREATED=%alreadycreated%" & exit /b %errorlevel%
-
-
-:: For debugging help
-:DisplayVars
-set "emsg=%~1"
-
->> "%UNRENLOG%" echo.
-echo "%emsg%" >> "%UNRENLOG%"
-echo LNG            = %LNG% >> "%UNRENLOG%"
-echo POWERSHELL     = %PWRSHELL% >> "%UNRENLOG%"
-echo SCRIPTDIR      = %SCRIPTDIR% >> "%UNRENLOG%"
-echo WORKDIR        = %WORKDIR% >> "%UNRENLOG%"
-echo PYTHONHOME     = %PYTHONHOME% >> "%UNRENLOG%"
-echo PYTHONPATH     = %PYTHONPATH% >> "%UNRENLOG%"
-echo PYTHONSYST     = [%PYTHONSYST%] >> "%UNRENLOG%"
-echo PYTHONGAME     = %PYTHONGAME% >> "%UNRENLOG%"
-echo PYNOASSERT     = [%PYNOASSERT%] >> "%UNRENLOG%"
-echo PYTHONV2       = [%PYTHONV2%] >> "%UNRENLOG%"
-echo PYTHONV3       = [%PYTHONV3%] >> "%UNRENLOG%"
-echo PYTHONVERS     = [%PYTHONVERS%] >> "%UNRENLOG%"
-echo RPATOOL_NEW    = %RPATOOL_NEW% >> "%UNRENLOG%"
-echo UNRPYC_NEW     = %UNRPYC_NEW% >> "%UNRENLOG%"
-echo RENPYVERSION   = [%RENPYVERSION%] >> "%UNRENLOG%"
-echo OFFSET         = [%OFFSET%] >> "%UNRENLOG%"
->> "%UNRENLOG%" echo.
-exit /b
-
-
-:: Expand a b64-encoded and save it as a file
-:: Usage:
-::   call :pwsh_exp "Message to display while expanding" "path\to\file_to_expand"
-:pwsh_exp
-set "expmsg=%~1"
-set "f2expand=%~2"
-::set DEBUGLEVEL=1
-
-if %DEBUGLEVEL% GEQ 1 (
-    echo "expmsg=%expmsg%" >> "%UNRENLOG%"
-    echo "f2expand=%f2expand%" >> "%UNRENLOG%"
-    echo "PREVMSG=%PREVMSG%" >> "%UNRENLOG%"
-    echo "PREVMOD=%PREVMOD%" >> "%UNRENLOG%"
-)
-
-call :elog -n "%EMPTY%" "%expmsg%"
-if not exist "%f2expand%.b64" (
-    call :elog "%NOK%" "!FCREATE.%LNG%! %YEL%!f2expand!.b64%RES%"
-    goto :eof
-) else (
-    set "f2ps=!f2expand:'=''!"
-    if defined PYTHONSYST (
-        echo %PYTHONSYST% "%TEMP%\b64decode.py" "!f2ps!.b64" "!f2ps!.tmp" >> "%UNRENLOG%"
-        %PYTHONSYST% "%TEMP%\b64decode.py" "!f2ps!.b64" "!f2ps!.tmp"
-    ) else (
-        echo "%PWRSHELL%" -NoProfile -Command "& { $src='!f2ps!.b64'; $dst='!f2ps!.tmp'; [IO.File]::WriteAllBytes($dst, [Convert]::FromBase64String([IO.File]::ReadAllText($src)))}" >> "%UNRENLOG%"
-        "%PWRSHELL%" -NoProfile -Command "& { $src='!f2ps!.b64'; $dst='!f2ps!.tmp'; [IO.File]::WriteAllBytes($dst, [Convert]::FromBase64String([IO.File]::ReadAllText($src)))}" %DEBUGREDIR%
-    )
-    echo del /f /q "!f2expand!.b64" >> "%UNRENLOG%"
-    del /f /q "!f2expand!.b64" %DEBUGREDIR%
-    if not exist "%f2expand%.tmp" (
-        call :elog "%NOK%" "!FCREATE.%LNG%! %YEL%!f2expand!.tmp%RES%"
-        goto :eof
-    ) else (
-        echo move /y "!f2expand!.tmp" "!f2expand!" >> "%UNRENLOG%"
-        move /y "!f2expand!.tmp" "!f2expand!" %DEBUGREDIR%
-    )
-)
-set "expmsg=" & set "f2expand=" & set "f2ps="
-::set DEBUGLEVEL=0
-exit /b
-
-
-:: Retrieves the system language via the registry
-:CheckLanguage
-setlocal enabledelayedexpansion
-for /f "tokens=3" %%A in ('%REGEXE% query "HKCU\Control Panel\International" /v LocaleName ^| findstr LocaleName') do (
-    set "LOCALE=%%A"
-)
-
-:: Extract the first two characters of the language code (e.g., fr-FR -> fr)
-set "lng=!LOCALE:~0,2!"
-
-:: Converts to lowercase
-set "lng=!lng:EN=en!"
-set "lng=!lng:FR=fr!"
-set "lng=!lng:ES=es!"
-set "lng=!lng:IT=it!"
-set "lng=!lng:DE=de!"
-set "lng=!lng:RU=ru!"
-set "lng=!lng:ZH=zh!"
-
-:: Language support test
-:lngtest
-set "SUPPORTED= de es en fr it ru zh "
-set "find= %lng% "
-echo "%SUPPORTED%" | %SystemRoot%\System32\findstr.exe /i "%find%" >nul
-if %errorlevel% NEQ 0 set "lng=en"
-
-:: To be able to take screenshots for F95zone
-if not "%~2" == "" (
-    echo "%SUPPORTED%" | %SystemRoot%\System32\findstr.exe /i " %~2 " >nul
-    if %errorlevel% EQU 0 set "lng=%~2"
-)
-endlocal & set "LNG=%lng%"
-exit /b
-
-
-:: We need PowerShell for later, make sure it exists
-:CheckPowershell
-setlocal enabledelayedexpansion
-
-set "pshell.en=Checking PowerShell Availability"
-set "pshell.fr=Vérification de la disponibilité de PowerShell"
-set "pshell.es=Comprobando la disponibilidad de PowerShell"
-set "pshell.it=Verifica della disponibilità di PowerShell"
-set "pshell.de=Überprüfung der Verfügbarkeit von PowerShell"
-set "pshell.ru=Проверка доступности PowerShell"
-set "pshell.zh=检查 PowerShell 是否可用"
-
-set "pwrshell=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-
-call :elog -n "%EMPTY%" "!pshell.%LNG%!..."
-
-for /f "delims=" %%A in ('%SystemRoot%\System32\where.exe pwsh.exe 2^>nul') do (
-    if not "%%A" == "" set "pwrshell=%%A"
-)
-
-if not exist "%pwrshell%" (
-    set "pshell1.en=Powershell is required"
-    set "pshell1.fr=Erreur Powershell est requis"
-    set "pshell1.es=Error Se requiere Powershell"
-    set "pshell1.it=Errore Powershell è richiesto"
-    set "pshell1.de=Fehler Powershell ist erforderlich"
-    set "pshell1.ru=Ошибка требуется PowerShell"
-    set "pshell1.zh=需要 PowerShell"
-
-    set "pshell2.en=This is included in Windows 7, 8 and 10. XP/Vista users can"
-    set "pshell2.fr=Ce programme est inclus dans Windows 7, 8 et 10. Les utilisateurs de XP/Vista peuvent"
-    set "pshell2.es=Esto está incluido en Windows 7, 8 y 10. Los usuarios de XP/Vista pueden"
-    set "pshell2.it=Questo programma è incluso in Windows 7, 8 e 10. Gli utenti di XP/Vista possono"
-    set "pshell2.de=Dieses Programm ist in Windows 7, 8 und 10 enthalten. XP/Vista-Benutzer können"
-    set "pshell2.ru=Это включено в Windows 7, 8 и 10. Пользователи XP/Vista могут"
-    set "pshell2.zh=Windows 7、8 和 10 包含此组件。XP/Vista 用户可以"
-
-    set "pshell3.en=download it here: %MAG%https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.fr=le télécharger ici : %MAG%https://learn.microsoft.com/fr-fr/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.es=descargarlo aquí: %MAG%https://learn.microsoft.com/es-es/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.it=scaricarlo qui: %MAG%https://learn.microsoft.com/it-it/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.de=es hier herunterladen: %MAG%https://learn.microsoft.com/de-de/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.ru=скачать его здесь: %MAG%https://learn.microsoft.com/ru-ru/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.zh=在此下载：%MAG%https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-
-    call :elog "%NOK%"
-    call :elog .
-    call :elog "    !pshell1.%LNG%!. !UNACONT.%LNG%!"
-    call :elog "    !pshell2.%LNG%!"
-    call :elog "    !pshell3.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 3
-) else (
-    call :elog "%OK%"
-)
-
-endlocal & set "PWRSHELL=%pwrshell%"
-exit /b
-
-
-:: Check if Python is available and what version it is
-:CheckPythonSystem
-setlocal enabledelayedexpansion
-set "pysystem1.en=Checking for Python installation on the system"
-set "pysystem1.fr=Vérification de l'installation de Python sur le système"
-set "pysystem1.es=Comprobando la instalación de Python en el sistema"
-set "pysystem1.it=Controllo dell'installazione di Python sul sistema"
-set "pysystem1.de=Überprüfung der Python-Installation auf dem System"
-set "pysystem1.ru=Проверка установки Python на системе"
-set "pysystem1.zh=检查系统是否安装 Python"
-
-set "pysystem2.en=Python 2 and 3 are available on the system."
-set "pysystem2.fr=Python 2 et 3 sont disponibles sur le système."
-set "pysystem2.es=Python 2 y 3 están disponibles en el sistema."
-set "pysystem2.it=Python 2 e 3 sono disponibili sul sistema."
-set "pysystem2.de=Python 2 und 3 sind auf dem System verfügbar."
-set "pysystem2.ru=Python 2 и 3 доступны на системе."
-set "pysystem2.zh=系统上可用 Python 2 和 3。"
-
-set "pysystem3.en=Only Python 2 is available on the system."
-set "pysystem3.fr=Seul Python 2 est disponible sur le système."
-set "pysystem3.es=Solo Python 2 disponible en el sistema."
-set "pysystem3.it=Solo Python 2 è disponibile sul sistema."
-set "pysystem3.de=Nur Python 2 ist auf dem System verfügbar."
-set "pysystem3.ru=Только Python 2 доступен на системе."
-set "pysystem3.zh=只有 Python 2 可用于系统。"
-
-set "pysystem4.en=Only Python 3 is available on the system."
-set "pysystem4.fr=Seul Python 3 est disponible sur le système."
-set "pysystem4.es=Solo Python 3 disponible en el sistema."
-set "pysystem4.it=Solo Python 3 è disponibile sul sistema."
-set "pysystem4.de=Nur Python 3 ist auf dem System verfugbar."
-set "pysystem4.ru=Только Python 3 доступен на системе."
-set "pysystem4.zh=只有 Python 3 可用于系统。"
-
-set "pysystem5.en=Python is not available on the system."
-set "pysystem5.fr=Python n'est pas disponible sur le système."
-set "pysystem5.es=Python no disponible en el sistema."
-set "pysystem5.it=Python non disponibile sul sistema."
-set "pysystem5.de=Python ist auf dem System nicht verfugbar."
-set "pysystem5.ru=Python не доступен на системе."
-set "pysystem5.zh=系统上不可用 Python。"
-
-set "pythonv2="
-set "pythonv3="
-set "tmplist=%TEMP%\pylist.txt"
-
-call :elog -n "%EMPTY%" "!pysystem1.%LNG%!..."
-if exist "%SystemRoot%\py.exe" (
-    if exist "%tmplist%" del /f /q "%tmplist%" %DEBUGREDIR%
-    %SystemRoot%\py.exe --list > "%tmplist%"
-    for /f "tokens=1,2 delims=:" %%A in ('%SystemRoot%\System32\findstr.exe /i "V:" "%tmplist%"') do (
-        :: %%B contains major.minor eg: "3.14", "3.9 *", "2.7"
-        for /f "tokens=1,2 delims=." %%M in ("%%B") do (
-            :: %%M = major (eg: "3"), %%N = minor with optional " *" (eg: "14", "9 *")
-            for /f "tokens=1 delims= " %%V in ("%%N") do (
-                :: %%V = minor clean (eg: "14", "9", "7")
-                if "%%M" == "2" (
-                    if "%%V" == "7" (
-                        set "pythonv2=%SystemRoot%\py.exe -V:%%M.%%V -E"
-                    )
-                ) else if "%%M" == "3" (
-                    if %%V GEQ 7 (
-                        set "pythonv3=%SystemRoot%\py.exe -V:%%M.%%V -E"
-                    )
-                )
-            )
-        )
-    )
-)
-del /f /q "%tmplist%" %DEBUGREDIR%
-
-set "PATH=%SystemDrive%\Python27:%PATH%"
-for /f "delims=" %%A in ('%SystemRoot%\System32\where.exe python.exe 2^>nul') do (
-    if not "%%A" == "" (
-        echo "%%A" | %SystemRoot%\System32\findstr.exe /i "WindowsApps" >nul
-        if errorlevel 1 (
-            if exist "%%A" (
-                for /f "tokens=2 delims= " %%B in ('"%%A" -V 2^>^&1') do (
-                    for /f "tokens=1,2 delims=." %%M in ("%%B") do (
-                        if "%%M" == "2" (
-                            if not defined PYTHONSYST (
-                                set "pythonv2=%%A -E"
-                            )
-                        ) else if "%%M" == "3" (
-                            if %%N GEQ 9 (
-                                if not defined pythonv3 (
-                                    set "pythonv3=%%A -E"
-                                )
-                            )
-                        )
-                    )
-                )
-            )
-        )
-    )
-)
-if defined pythonv2 if defined pythonv3 (
-    call :elog "%OK%"
-    call :elog "         !pysystem2.%LNG%!"
-)
-if defined pythonv2 if not defined pythonv3 (
-    call :elog "%OK%"
-    call :elog "         !pysystem3.%LNG%!"
-)
-if not defined pythonv2 if defined pythonv3 (
-    call :elog "%OK%"
-    call :elog "         !pysystem4.%LNG%!"
-)
-if not defined pythonv2 if not defined pythonv3 (
-    call :elog "%SKIP%"
-    call :elog "         !pysystem5.%LNG%!"
-)
-
-endlocal & set "PYTHONV2=%pythonv2%" & set "PYTHONV3=%pythonv3%"
-exit /b
-
-
-:: Check for Python Game
-:CheckPythonGame
-setlocal enabledelayedexpansion
-set "python1.en=Checking if Python Game is available"
-set "python1.fr=Vérification de la disponibilité de Python Jeu"
-set "python1.es=Comprobando la disponibilidad de Python Juego"
-set "python1.it=Controllo della disponibilità di Python Gioco"
-set "python1.de=Python-Spiel verfugen"
-set "python1.ru=Проверка доступности Python-игры"
-set "python1.zh=检查 Python 游戏是否可用"
-
-set "python2.en=Python version:"
-set "python2.fr=Version de Python :"
-set "python2.es=Versión de Python :"
-set "python2.it=Versione di Python :"
-set "python2.de=Python-Version :"
-set "python2.ru=Версия Python :"
-set "python2.zh=Python 版本："
-
-set "python3.en=Cannot locate python directory."
-set "python3.fr=Impossible de localiser le répertoire python."
-set "python3.es=No se puede localizar el directorio de Python."
-set "python3.it=Impossibile localizzare la directory di Python."
-set "python3.de=Python-Verzeichnis kann nicht gefunden werden."
-set "python3.ru=Не удалось найти каталог Python."
-set "python3.zh=找不到 python 目录。"
-
-call :elog -n "%EMPTY%" "!python1.%LNG%!..."
-
-set "pythonhome="
-set "pythonpath="
-set "pythongame="
-:: Doublecheck to avoid issues with Milfania games
-if exist "%WORKDIR%\lib\py3-windows-x86_64\pythonw.exe" if exist "%WORKDIR%\lib\py3-windows-x86_64\python.exe" (
-    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\py3-windows-x86_64\"
-    ) else if exist "%WORKDIR%\lib\py3-windows-i686\python.exe" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\py3-windows-i686\"
-    )
-) else if exist "%WORKDIR%\lib\py3-windows-i686\python.exe" (
-    <nul set /p=.
-    set "pythonhome=%WORKDIR%\lib\py3-windows-i686\"
-)
-if exist "%WORKDIR%\lib\py2-windows-x86_64\python.exe" (
-    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\py2-windows-x86_64\"
-    ) else if exist "%WORKDIR%\lib\py2-windows-i686\python.exe" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\py2-windows-i686\"
-    )
-) else if exist "%WORKDIR%\lib\py2-windows-i686\python.exe" (
-    <nul set /p=.
-    set "pythonhome=%WORKDIR%\lib\py2-windows-i686\"
-)
-if exist "%WORKDIR%\lib\windows-x86_64\python.exe" (
-    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\windows-x86_64\"
-    ) else if exist "%WORKDIR%\lib\windows-i686\python.exe" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\windows-i686\"
-    )
-) else if exist "%WORKDIR%\lib\windows-i686\python.exe" (
-    <nul set /p=.
-    set "pythonhome=%WORKDIR%\lib\windows-i686\"
-)
-set "pythonpath=%pythonhome%"
-
-:: Set the PYNOASSERT according to "%PYTHONHOME%Lib".
-if exist "%pythonhome%Lib" (
-    set "pynoassert=-O"
-) else (
-    set "pynoassert="
-)
-set "pythongame=%pythonhome%python.exe %pynoassert%"
-
-for /f "tokens=2 delims= " %%a in ('"%pythongame%" -V 2^>^&1') do set pythonvers=%%a
-:: Extracting Major and Minor Versions
-for /f "tokens=1,2 delims=." %%b in ("%pythonvers%") do (
-    set pythonmajor=%%b
-    set pythonminor=%%c
-)
-
-set "rpatool_new=n"
-set "unrpyc_new=n"
-:: Priority to Python 3.x if present
-if %pythonmajor% GEQ 3 if exist "%WORKDIR%\lib\python%pythonmajor%.%pythonminor%" (
-    <nul set /p=.
-    set "pythonpath=%WORKDIR%\lib\python%pythonmajor%.%pythonminor%"
-    set "rpatool_new=y"
-    set "unrpyc_new=y"
-    goto :pyend
-)
-
-:: Searching for the latest version of Python 2.x
-if exist "%WORKDIR%\lib\pythonlib%PYTHONMAJOR%.%PYTHONMINOR%" (
-    <nul set /p=.
-    set "pythonpath=%WORKDIR%\lib\pythonlib%pythonmajor%.%pythonminor%"
-) else if exist "%WORKDIR%\lib\python%pythonmajor%.%pythonminor%" (
-    <nul set /p=.
-    set "pythonpath=%WORKDIR%\lib\python%pythonmajor%.%pythonminor%"
-)
-
-:pyend
-if not exist "%pythonpath%" (
-    call :elog "%NOK%"
-    call :elog .
-    call :elog "    %RED%!python3.%LNG%!%RES%. !UNACONT.%LNG%!"
-    call :elog "    !wdir2.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 3
-) else (
-    call :elog "%OK%" "!python2.%LNG%! %YEL%%PYTHONVERS%%RES%"
-)
-endlocal & set "PYTHONHOME=%pythonhome%" & set "PYTHONPATH=%pythonpath%" & set "PYTHONGAME=%pythongame%" & set "RPATOOL_NEW=%rpatool_new%" & set "UNRPYC_NEW=%unrpyc_new%" & set "PYTHONVERS=%pythonvers%" & set "PYTHONMAJOR=%pythonmajor%" & set "PYTHONMINOR=%pythonminor%" & set "PYNOASSERT=%pynoassert%"
-exit /b
-
-
-:: Check for Ren'Py version
-:CheckRenpyVersion
-setlocal enabledelayedexpansion
-set "renpyvers1.en=Ren'Py version found:"
-set "renpyvers1.fr=Version Ren'Py trouvée :"
-set "renpyvers1.es=Versión de Ren'Py encontrada:"
-set "renpyvers1.it=Versione Ren'Py rilevata:"
-set "renpyvers1.de=Ren'Py-Version gefunden:"
-set "renpyvers1.ru=Найдена версия Ren'Py:"
-set "renpyvers1.zh=检测到的 Ren'Py 版本 :"
-
-set "renpyvers2.en=Checking Ren'Py version"
-set "renpyvers2.fr=Vérification de la version de Ren'Py"
-set "renpyvers2.es=Comprobando la versión de Ren'Py"
-set "renpyvers2.it=Controllo della versione di Ren'Py"
-set "renpyvers2.de=Überprüfung der Ren'Py-Version"
-set "renpyvers2.ru=Проверка версии Ren'Py"
-set "renpyvers2.zh=检查 Ren'Py 版本"
-
-set "renpyvers3.en=Unable to detect Ren'Py version,"
-set "renpyvers3.fr=Impossible de détecter la version de Ren'Py,"
-set "renpyvers3.es=No se puede detectar la versión de Ren'Py,"
-set "renpyvers3.it=Impossibile rilevare la versione di Ren'Py,"
-set "renpyvers3.de=Unmöglich, die Ren'Py-Version zu erkennen, bitte sicherstellen,"
-set "renpyvers3.ru=Не удалось обнаружить версию Ren'Py, пожалуйста,"
-set "renpyvers3.zh=无法检测 Ren'Py 版本，"
-
-set "renpyvers4.en=please ensure the game is compatible with UnRen."
-set "renpyvers4.fr=es-tu sûr que le jeu est compatible avec UnRen ?"
-set "renpyvers4.es=asegúrese de que el juego sea compatible con UnRen."
-set "renpyvers4.it=assicurati che il gioco sia compatibile con UnRen."
-set "renpyvers4.de=dass das Spiel mit UnRen kompatibel ist."
-set "renpyvers4.ru=убедитесь, что игра совместима с UnRen."
-set "renpyvers4.zh=请确保游戏与 UnRen 兼容。"
-
-setlocal disabledelayedexpansion
-for /f "delims=" %%A in ("%WORKDIR%") do (
-    endlocal
-    cd /d "%%A"
-)
-
-set "detect_renpy_version=%WORKDIR%\detect_renpy_version.py"
->"%detect_renpy_version%.b64" (
-    <nul set /p="IyEvdXNyL2Jpbi9lbnYgcHl0aG9uDQojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQ0KaW1wb3J0IG9zDQppbXBvcnQgc3lzDQppbXBvcnQgcmUNCg0KIyAtLS0gMS4gU3RhbmRhcmQgbWV0aG9kOiBpbXBvcnQgcmVucHkgLS0tDQp0cnk6DQogICAgaW1wb3J0IHJlbnB5DQogICAgcHJpbnQocmVucHkudmVyc2lvbl90dXBsZVswXSkNCiAgICBzeXMuZXhpdCgwKQ0KZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICBwYXNzICAjIGZhbGxiYWNrIGJlbG93DQoNCmRlZiBkZXRlY3RfZnJvbV9zY3JpcHRfdmVyc2lvbihnYW1lX2Rpcik6DQogICAgIyAxKSBSZW4nUHkgNy84IDogc2NyaXB0X3ZlcnNpb24udHh0DQogICAgcGF0aCA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgInNjcmlwdF92ZXJzaW9uLnR4dCIpDQogICAgaWYgb3MucGF0aC5pc2ZpbGUocGF0aCk6DQogICAgICAgIHRyeToNCiAgICAgICAgICAgIHdpdGggb3BlbihwYXRoLCAiciIpIGFzIGY6DQogICAgICAgICAgICAgICAgY29udGVudCA9IGYucmVhZCgpLnN0cmlwKCkNCg0KICAgICAgICAgICAgIyBUdXBsZSBmb3JtYXQgOiAoOCwgMSwgMCkNCiAgICAgICAgICAgIG0gPSByZS5zZWFyY2gocidcKFxzKihcZCspXHMqLCcsIGNvbnRlbnQpDQogICAgICAgICAgICBpZiBtOg0KICAgICAgICAgICAgICAgIHJldHVybiBpbnQobS5ncm91cCgxKSkNCg0KICAgICAgICAgICAgIyBTaW1wbGUgZm9ybWF0IDogOC4xLjAgb3UgOA0KICAgICAgICAgICAgbSA9IHJlLm1hdGNoKHInXHMqKFxkKyknLCBjb250ZW50KQ0KICAgICAgICAgICAgaWYgbToNCiAgICAgICAgICAgICAgICByZXR1cm4gaW50KG0uZ3JvdXAoMSkpDQoNCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICAgICAgICAgIHBhc3MNCg0KICAgICMgMikgUmVuJ1B5IDYgOiByZW5weS92ZXJzaW9uLnB5DQogICAgdmVyc2lvbl9weSA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgInJlbnB5IiwgInZlcnNpb24ucHkiKQ0KICAgIGlmIG9zLnBhdGguaXNmaWxlKHZlcnNpb25fcHkpOg0KICAgICAgICB0cnk6DQogICAgICAgICAgICB3aXRoIG9wZW4odmVyc2lvbl9weSwgInIiKSBhcyBmOg0KICAgICAgICAgICAgICAgIGNvbnRlbnQgPSBmLnJlYWQoKQ0KDQogICAgICAgICAgICAjIHZlcnNpb24gPSAiNi45OS4xNCINCiAgICAgICAgICAgIG0gPSByZS5zZWFyY2gocid2ZXJzaW9uXHMqPVxzKiIoXGQrKScsIGNvbnRlbnQpDQogICAgICAgICAgICBpZiBtOg0KICAgICAgICAgICAgICAgIHJldHVybiBpbnQobS5ncm91cCgxKSkNCg0KICAgICAgICBleGNlcHQgRXhjZXB0aW9uOg0KICAgICAgICAgICAgcGFzcw0KDQogICAgcmV0dXJuIE5vbmUNCg0KDQpkZWYgZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2Rpcik6DQogICAgIiIiDQogICAgUmVhZHMgdGhlIG1hZ2ljIG51bWJlciBvZiAucnB5YyAvIC5ycHltYyBmaWxlcy4NCiAgICBSZW4nUHkgNjogbWFnaWMg4oCcUkVOUFkgUlBDMeKAnSAgLT4gbWFqb3IgNiAoYW5kIHNvbWUgZWFybHkgNykNCiAgICBSZW4nUHkgNzogbWFnaWMg4oCcUkVOUFkgUlBDMuKAnSAgLT4gbWFqb3IgNw0KICAgIFJlbidQeSA4OiBtYWdpYyDigJxSRU5QWSBSUEMy4oCdICB3aXRoIFB5dGhvbiAzIChjYW5ub3QgYmUgZWFzaWx5IGRpc3Rpbmd1aXNoZWQNCiAgICAgICAgICAgICAgICBmcm9tIDcgdXNpbmcgbWFnaWMgYWxvbmUsIG90aGVyIG1ldGhvZHMgYXJlIHVzZWQgdG8gY29tcGxldGUgdGhlIHByb2Nlc3MpDQogICAgTm90ZTogc29tZSBlYXJseSBSZW4nUHkgNyBtYXkgc3RpbGwgdXNlIOKAnFJFTlBZIFJQQzHigJ0gbWFnaWMsIGJ1dCB0aGV5IGFyZSByYXJlIGFuZCB3ZSBwcmlvcml0aXplIHRoZSBtb3JlIGNvbW1vbiBjYXNlLg0KICAgICIiIg0KICAgIG1hZ2ljX21hcCA9IHsNCiAgICAgICAgYiJSRU5QWSBSUEMxIjogNiwNCiAgICAgICAgYiJSRU5QWSBSUEMyIjogNywgICMgY2FuIGFsc28gYmUgOA0KICAgIH0NCiAgICBmb3Igcm9vdCwgZGlycywgZmlsZXMgaW4gb3Mud2FsayhnYW1lX2Rpcik6DQogICAgICAgIGZvciBmbmFtZSBpbiBmaWxlczoNCiAgICAgICAgICAgIGlmIGZuYW1lLmVuZHN3aXRoKCIucnB5YyIpIG9yIGZuYW1lLmVuZHN3aXRoKCIucnB5bWMiKToNCiAgICAgICAgICAgICAgICBmcGF0aCA9IG9zLnBhdGguam9pbihyb290LCBmbmFtZSkNCiAgICAgICAgICAgICAgICB0cnk6DQogICAgICAgICAgICAgICAgICAgIHdpdGggb3BlbihmcGF0aCwgInJiIikgYXMgZjoNCiAgICAgICAgICAgICAgICAgICAgICAgIGhlYWRlciA9IGYucmVhZCgxMCkNCiAgICAgICAgICAgICAgICAgICAgZm9yIG1hZ2ljLCBtYWpvciBpbiBtYWdpY19tYXAuaXRlbXMoKToNCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIGhlYWRlci5zdGFydHN3aXRoKG1hZ2ljKToNCiAgICAgICAgICAgICAgICAgICAgICAgICAgICByZXR1cm4gbWFqb3INCiAgICAgICAgICAgICAgICBleGNlcHQgRXhjZXB0aW9uOg0KICAgICAgICAgICAgICAgICAgICBjb250aW51ZQ0KICAgIHJldHVybiBOb25lDQoNCg0KZGVmIGRldGVjdF9mcm9tX2V4ZWN1dGFibGUoZ2FtZV9kaXIpOg0KICAgICIiIg0KICAgIExvb2sgZm9yIHZlcnNpb24gY2x1ZXMgaW4gdGhlIGV4ZWN1dGFibGVzL2xpYnMgcHJlc2VudA0KICAgIGluIHRoZSBnYW1lIGZvbGRlciAoc3RyaW5ncyDigJw3LuKAnSBvciDigJw4LuKAnSBjbG9zZSB0byDigJxSZW4nUHnigJ0pLg0KICAgICIiIg0KICAgIGJhc2UgPSBvcy5wYXRoLmRpcm5hbWUoZ2FtZV9kaXIpICAjIHBhcmVudCBmb2xkZXIgb2YgdGhlIGdhbWUvIGZvbGRlcg0KICAgIHNlYXJjaF9kaXJzID0gW2Jhc2UsIGdhbWVfZGlyXQ0KICAgIHBhdHRlcm5zID0gWw0KICAgICAgICAocmUuY29tcGlsZShyIlJlbi4/UHlccysoXGQpXC5cZCIpLCBOb25lKSwNCiAgICAgICAgKHJlLmNvbXBpbGUociJyZW5weVtfXC1dKFxkKVwuXGQiKSwgcmUuSUdOT1JFQ0FTRSksDQogICAgXQ0KICAgIGZvciBzZGlyIGluIHNlYXJjaF9kaXJzOg0KICAgICAgICBmb3IgZm5hbWUgaW4gb3MubGlzdGRpcihzZGlyKToNCiAgICAgICAgICAgIGZwYXRoID0gb3MucGF0aC5qb2luKHNkaXIsIGZuYW1lKQ0KICAgICAgICAgICAgaWYgbm90IG9zLnBhdGguaXNmaWxlKGZwYXRoKToNCiAgICAgICAgICAgICAgICBjb250aW51ZQ0KICAgICAgICAgICAgIyBPbmx5IHNtYWxsIHRleHQgb3IgbG9nIGZpbGVzIGFyZSByZWFkLg0KICAgICAgICAgICAgaWYgZm5hbWUuZW5kc3dpdGgoKCIudHh0IiwgIi5sb2ciLCAiLmluaSIsICIuY2ZnIiwgIi5qc29uIikpOg0KICAgICAgICAgICAgICAgIHRyeToNCiAgICAgICAgICAgICAgICAgICAgd2l0aCBvcGVuKGZwYXRoLCAiciIpIGFzIGY6DQogICAgICAgICAgICAgICAgICAgICAgICBjb250ZW50ID0gZi5yZWFkKDQwOTYpDQogICAgICAgICAgICAgICAgICAgIGZvciBwYXQsIGZsYWdzIGluIHBhdHRlcm5zOg0KICAgICAgICAgICAgICAgICAgICAgICAgbSA9IHBhdC5zZWFyY2goY29udGVudCkNCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIG06DQogICAgICAgICAgICAgICAgICAgICAgICAgICAgbWFqb3IgPSBpbnQobS5ncm91cCgxKSkNCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBtYWpvciBpbiAoNiwgNywgOCk6DQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHJldHVybiBtYWpvcg0KICAgICAgICAgICAgICAgIGV4Y2VwdCBFeGNlcHRpb246DQogICAgICAgICAgICAgICAgICAgIHBhc3MNCiAgICByZXR1cm4gTm9uZQ0KDQoNCmRlZiBkZXRlY3RfZnJvbV9hcmNoaXZlKGdhbWVfZGlyKToNCiAgICAiIiINCiAgICBJbnNwZWN0IHRoZSAucnBhIGFyY2hpdmVzIHRvIGRldGVjdCB0aGUgdmVyc2lvbi4NCiAgICBSUEEtMS4wIC0+IFJlbidQeSA2IGVhcmx5DQogICAgUlBBLTIuMCAtPiBSZW4nUHkgNg0KICAgIFJQQS0zLjAgLT4gUmVuJ1B5IDYvNw0KICAgIFJQQU4zLjAgLT4gUmVuJ1B5IDggKG5ldyBuZXV0cm9uIGFyY2hpdmUpDQogICAgWmlYLTEyQSAtPiBSZW4nUHkgOCAobmV3IG5ldXRyb24gYXJjaGl2ZSkNCiAgICBaaVgtMTJCIC0+IFJlbidQeSA4IChuZXcgbmV1dHJvbiBhcmNoaXZlKQ0KICAgICIiIg0KICAgIHJwYV9tYWpvcl9tYXAgPSB7DQogICAgICAgIGIiUlBBLTEuMCI6IDYsDQogICAgICAgIGIiUlBBLTIuMCI6IDYsDQogICAgICAgIGIiUlBBLTMuMCI6IDcsICAgIyBNYXliZSA2IGFzIHdlbGwsIGJ1dCB3ZSdsbCByZWZpbmUgaXQgbGF0ZXIuDQogICAgICAgIGIiUlBBTjMuMCI6IDgsDQogICAgICAgIGIiWmlYLTEyQSI6IDgsDQogICAgICAgIGIiWmlYLTEyQiI6IDgsDQogICAgfQ0KICAgIGZvdW5kID0gTm9uZQ0KICAgIGZvciBmbmFtZSBpbiBvcy5saXN0ZGlyKGdhbWVfZGlyKToNCiAgICAgICAgaWYgbm90IGZuYW1lLmVuZHN3aXRoKCIucnBhIik6DQogICAgICAgICAgICBjb250aW51ZQ0KICAgICAgICBmcGF0aCA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgZm5hbWUpDQogICAgICAgIHRyeToNCiAgICAgICAgICAgIHdpdGggb3BlbihmcGF0aCwgInJiIikgYXMgZjoNCiAgICAgICAgICAgICAgICBoZWFkZXIgPSBmLnJlYWQoOCkNCiAgICAgICAgICAgIGZvciBtYWdpYywgbWFqb3IgaW4gcnBhX21ham9yX21hcC5pdGVtcygpOg0KICAgICAgICAgICAgICAgIGlmIGhlYWRlci5zdGFydHN3aXRoKG1hZ2ljKToNCiAgICAgICAgICAgICAgICAgICAgIyBXZSBrZWVwIHRoZSBoaWdoZXN0IG1ham9yIGZvdW5kLg0KICAgICAgICAgICAgICAgICAgICBpZiBmb3VuZCBpcyBOb25lIG9yIG1ham9yID4gZm91bmQ6DQogICAgICAgICAgICAgICAgICAgICAgICBmb3VuZCA9IG1ham9yDQogICAgICAgIGV4Y2VwdCBFeGNlcHRpb246DQogICAgICAgICAgICBwYXNzDQogICAgcmV0dXJuIGZvdW5kDQoNCg0KZGVmIGRldGVjdF9yZW5weV9tYWpvcihnYW1lX3BhdGgpOg0KICAgICIiIg0KICAgIERldGVjdHMgdGhlIG1ham9yIFJlbidQeSB2ZXJzaW9uICg2LCA3LCBvciA4KSBmcm9tIHRoZSBnYW1lIHBhdGguDQogICAgZ2FtZV9wYXRoIGNhbiBiZSB0aGUgZ2FtZSdzIHJvb3QgZm9sZGVyIG9yIHRoZSDigJxnYW1lL+KAnSBzdWJmb2xkZXIuDQogICAgIiIiDQogICAgIyBOb3JtYWxpemU6IHdlIHdhbnQgdGhlIOKAnGdhbWUv4oCdIGZvbGRlcg0KICAgIGlmIG9zLnBhdGguYmFzZW5hbWUoZ2FtZV9wYXRoKSA9PSAiZ2FtZSI6DQogICAgICAgIGdhbWVfZGlyID0gZ2FtZV9wYXRoDQogICAgZWxzZToNCiAgICAgICAgY2FuZGlkYXRlID0gb3MucGF0aC5qb2luKGdhbWVfcGF0aCwgImdhbWUiKQ0KICAgICAgICBpZiBvcy5wYXRoLmlzZGlyKGNhbmRpZGF0ZSk6DQogICAgICAgICAgICBnYW1lX2RpciA9IGNhbmRpZGF0ZQ0KICAgICAgICBlbHNlOg0KICAgICAgICAgICAgZ2FtZV9kaXIgPSBnYW1lX3BhdGggICMgd2UgdHJ5IGRpcmVjdGx5DQoNCiAgICBpZiBub3Qgb3MucGF0aC5pc2RpcihnYW1lX2Rpcik6DQogICAgICAgIHByaW50KCJFUlJPUjogZGlyZWN0b3J5IG5vdCBmb3VuZDoge30iLmZvcm1hdChnYW1lX2RpcikpDQogICAgICAgIHN5cy5leGl0KDEpDQoNCiAgICAjIDEuIHNjcmlwdF92ZXJzaW9uLnR4dCAocHJpb3JpdHkgYnV0IG9wdGlvbmFsKQ0KICAgIG1ham9yID0gZGV0ZWN0X2Zyb21fc2NyaXB0X3ZlcnNpb24oZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgIHJldHVybiBtYWpvcg0KDQogICAgIyAyLiBBcmNoaXZlcyAucnBhIChSZWxpYWJsZSBzaWduYXR1cmVzIGZvciBSZW4nUHkgOCkNCiAgICBtYWpvciA9IGRldGVjdF9mcm9tX2FyY2hpdmUoZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgICMgUlBBLTMuMCBjYW4gYmUgNiBvciA3OyB3ZSByZWZpbmUgaXQgd2l0aCB0aGUgLnJweWMgZmlsZXMuDQogICAgICAgIGlmIG1ham9yID09IDc6DQogICAgICAgICAgICBycHljX21ham9yID0gZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2RpcikNCiAgICAgICAgICAgIGlmIHJweWNfbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgICAgICAgICAgcmV0dXJuIHJweWNfbWFqb3INCiAgICAgICAgcmV0dXJuIG1ham9yDQoNCiAgICAjIDMuIC5ycHljIGZpbGVzICh2ZXJ5IHJlbGlhYmxlIGZvciBSZW4nUHkgNiBhbmQgN"
-    <nul set /p="ywgYnV0IGRvIG5vdCBkaXN0aW5ndWlzaCBiZXR3ZWVuIDcgYW5kIDgpOg0KICAgIG1ham9yID0gZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2RpcikNCiAgICBpZiBtYWpvciBpcyBub3QgTm9uZToNCiAgICAgICAgcmV0dXJuIG1ham9yDQoNCiAgICAjIDQuIFRleHQgZmlsZXMgaW4gdGhlIHJvb3QgZm9sZGVyIChtYXkgY29udGFpbiB2ZXJzaW9uIGluZm8sIGVzcGVjaWFsbHkgZm9yIFJlbidQeSA4KToNCiAgICBtYWpvciA9IGRldGVjdF9mcm9tX2V4ZWN1dGFibGUoZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgIHJldHVybiBtYWpvcg0KDQogICAgcmV0dXJuIE5vbmUNCg0KDQpkZWYgbWFpbigpOg0KICAgIGlmIGxlbihzeXMuYXJndikgPCAyOg0KICAgICAgICBwcmludCgiVXNhZ2U6IHt9IDxnYW1lX3BhdGg+Ii5mb3JtYXQoc3lzLmFyZ3ZbMF0pKQ0KICAgICAgICBzeXMuZXhpdCgxKQ0KDQogICAgZ2FtZV9wYXRoID0gc3lzLmFyZ3ZbMV0NCg0KICAgIG1ham9yID0gZGV0ZWN0X3JlbnB5X21ham9yKGdhbWVfcGF0aCkNCg0KICAgIGlmIG1ham9yIGlzIE5vbmU6DQogICAgICAgIHByaW50KCJFUlJPUjogaW1wb3NzaWJsZSB0byBkZXRlY3QgUmVuJ1B5IHZlcnNpb24gaW4gOiB7fSIuZm9ybWF0KGdhbWVfcGF0aCkpDQogICAgICAgIHN5cy5leGl0KDEpDQoNCiAgICBpZiBtYWpvciBub3QgaW4gKDYsIDcsIDgpOg0KICAgICAgICBwcmludCgiRVJST1I6IHVuZXhwZWN0ZWQgUmVuJ1B5IHZlcnNpb24gZGV0ZWN0ZWQgOiB7fSIuZm9ybWF0KG1ham9yKSkNCiAgICAgICAgc3lzLmV4aXQoMSkNCg0KICAgIHByaW50KG1ham9yKQ0KDQoNCmlmIF9fbmFtZV9fID09ICJfX21haW5fXyI6DQogICAgbWFpbigpDQo="
-)
-
-call :pwsh_exp "!renpyvers2.%LNG%!..." "%detect_renpy_version%"
-if not exist "%detect_renpy_version%" (
-    call :elog "%NOK%"
-    call :elog .
-    call :elog "!FCREATE.%LNG%! %YEL%%detect_renpy_version%%RES%. !UNACONT.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 3
-) else (
-    echo "%PYTHONGAME%" "%detect_renpy_version%" "%WORKDIR%" >> "%UNRENLOG%"
-    "%PYTHONGAME%" "%detect_renpy_version%" "%WORKDIR%" > "%TEMP%\renpy_version.tmp"
-    set /p renpyversion=<"%TEMP%\renpy_version.tmp"
-    del "%TEMP%\renpy_version.tmp"
-    if not defined RENPYVERSION (
-        call :elog "%NOK%"
-        call :elog .
-        call :elog "    !renpyvers3.%LNG%!"
-        call :elog "    !renpyvers4.%LNG%!. !UNACONT.%LNG%!"
-        call :elog .
-        pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-        call :exitn 3
-    ) else (
-        call :elog "%OK%" "!renpyvers1.%LNG%! %YEL%!renpyversion!%RES%"
-    )
-)
-echo del /f /q "%detect_renpy_version%" >> "%UNRENLOG%"
-del /f /q "%detect_renpy_version%" %DEBUGREDIR%
-
-set "renpyvers5.en=You have launched %SCRIPTNAME% but Ren'Py %renpyversion% is found. Please use UnRen-legacy.bat instead."
-set "renpyvers5.fr=Vous avez lancé %SCRIPTNAME% mais Ren'Py %renpyversion% a été trouvé. Veuillez utiliser UnRen-legacy.bat à la place."
-set "renpyvers5.es=Ha iniciado %SCRIPTNAME% pero se ha encontrado Ren'Py %renpyversion%. Utilice UnRen-legacy.bat en su lugar."
-set "renpyvers5.it=Hai avviato %SCRIPTNAME% ma è stato trovato Ren'Py %renpyversion%. Usa invece UnRen-legacy.bat."
-set "renpyvers5.de=Sie haben %SCRIPTNAME% gestartet, aber Ren'Py %renpyversion% wurde gefunden. Bitte verwenden Sie stattdessen UnRen-legacy.bat."
-set "renpyvers5.ru=Вы запустили %SCRIPTNAME%, но найден Ren'Py %renpyversion%. Пожалуйста, используйте UnRen-legacy.bat вместо этого."
-set "renpyvers5.zh=您已启动 %SCRIPTNAME% 但检测到 Ren'Py %renpyversion%。请改用 UnRen-legacy.bat。"
-
-set "renpyvers6.en=You have launched %SCRIPTNAME% but Ren'Py %renpyversion% is found. Please use UnRen-current.bat instead."
-set "renpyvers6.fr=Vous avez lancé %SCRIPTNAME% mais Ren'Py %renpyversion% a été trouvé. Veuillez utiliser UnRen-current.bat à la place."
-set "renpyvers6.es=Ha iniciado %SCRIPTNAME% pero se ha encontrado Ren'Py %renpyversion%. Utilice UnRen-current.bat en su lugar."
-set "renpyvers6.it=Hai avviato %SCRIPTNAME% ma è stato trovato Ren'Py %renpyversion%. Usa invece UnRen-current.bat."
-set "renpyvers6.de=Sie haben %SCRIPTNAME% gestartet, aber Ren'Py %renpyversion% wurde gefunden. Bitte verwenden Sie stattdessen UnRen-current.bat."
-set "renpyvers6.ru=Вы запустили %SCRIPTNAME%, но найден Ren'Py %renpyversion%. Пожалуйста, используйте UnRen-current.bat вместо этого."
-set "renpyvers6.zh=您已启动 %SCRIPTNAME% 但检测到 Ren'Py %renpyversion%。请改用 UnRen-current.bat。"
-:: Check to ensure you are using the correct UnRen version
-if %renpyversion% GEQ 8 (
-    call :elog .
-    call :elog .
-    call :elog "!renpyvers6.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 3
-)
-endlocal & set "RENPYVERSION=%renpyversion%"
-exit /b
-
-
-:: elog  —  Enhanced echo with optional no-newline mode
-::
-:: Usage:
-::   call :elog .                         Print an empty line
-::   call :elog "msg"                     Print msg with newline
-::   call :elog "msg" "msg2"              Print msg and msg2 with newline
-::   call :elog -n "module" "msg"         Print [module] msg without newline, store module and msg for next call
-::   call :elog "status"                  After -n: replace [module] with [status], reprint msg, add newline
-::   call :elog "status" "supplement"     After -n: replace [module] with [status], reprint msg and supplement, add newline
-::   call :elog .                         After -n: clear the line and reprint msg alone, without the module
-::
-:: Where module/status is one of: %EMPTY%, %OK%, %NOK%, %SKIP%
-::
-:: ANSI codes are stripped when writing to the log file.
-:elog
-setlocal EnableDelayedExpansion
-(
-    setlocal enabledelayedexpansion
-    set "arg2=%~2"
-    set "arg2=!arg2:(=^(!"
-    set "arg2=!arg2:)=^)!"
-    if "%DEBUGLEVEL%" GEQ 1 echo arg2=!arg2! >> "%UNRENLOG%"
-    endlocal
-)
-if "%~1" == "-n" (
-    <nul set /p="[2K[1000D%~2 %~3"
-    endlocal & set "PREVMOD=%~2" & set "PREVMSG=%~3"
-    goto :eof
-)
-
-set "msg=%~1"
-set "msg2=%~2"
-
-:: Calculation of cleanmsg (without ANSI codes)
-if defined PREVMOD (
-    if defined msg2 (
-        set "cleanmsg=%~1 %PREVMSG% %~2"
-    ) else (
-        set "cleanmsg=%~1 %PREVMSG%"
-    )
-) else (
-    if defined msg2 (
-        set "cleanmsg=%~1 %~2"
-    ) else (
-        set "cleanmsg=%~1"
-    )
-)
-
-:: Strip ANSI codes from cleanmsg
-setlocal EnableDelayedExpansion
-for %%C in (GRY RED ORG GRE YEL MAG CYA RES) do (
-    call set "cleanmsg=%%cleanmsg:!%%C!=%%"
-)
-
-:: Console display
-if "!msg!" == "." (
-    if defined PREVMOD (
-        <nul set /p="[2K[1000D!PREVMSG!"
-        echo.
-        if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
-    ) else (
-        echo.
-        if exist "%UNRENLOG%" >> "%UNRENLOG%" echo.
-    )
-    endlocal & endlocal & set "PREVMOD=" & set "PREVMSG="
-    goto :eof
-)
-
-if defined PREVMOD (
-    if defined msg2 (
-        <nul set /p="[2K[1000D!msg! !PREVMSG! !msg2!"
-    ) else (
-        <nul set /p="[2K[1000D!msg! !PREVMSG!"
-    )
-    echo.
-    if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
-    endlocal & endlocal & set "PREVMOD=" & set "PREVMSG="
-    goto :eof
-)
-
-if defined msg2 (
-    echo !msg! !msg2!
-) else (
-    echo !msg!
-)
-if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
-endlocal & endlocal & set "PREVMOD=" & set "PREVMSG="
-exit /b
-
-
-:: Auto centering message
-:center
-setlocal Enabledelayedexpansion
-set "msg=%~1"
-
-:: Strip color variables for logging
-set "cleanmsg=%msg%"
-for %%C in (GRY RED ORG GRE YEL MAG CYA RES) do (
-    call set "cleanmsg=%%cleanmsg:!%%C!=%%"
-)
-
-set "len=0"
-for /l %%i in (0,1,300) do (
-    if "!cleanmsg:~%%i,1!"=="" (
-        set "len=%%i"
-        goto :len_done
-    )
-)
-
-:len_done
-:: Calculating left padding
-set /a pad=(%NEW_COLS% - len) / 2
-if !pad! LSS 0 set "pad=0"
-
-:: Space Design
-set "spaces="
-for /l %%i in (1,1,!pad!) do set "spaces=!spaces! "
-
-echo(!spaces!!msg!
-
-endlocal
-exit /b
-
-
-:: Call :exitn for cleanup only or goto :exitn for ending script
-:exitn
-set "val=%~1"
-
-if exist "%TEMP%\b64decode.py" (
-    echo del /f /q "%TEMP%\b64decode.py" >> "%UNRENLOG%"
-    del /f /q "%TEMP%\b64decode.py" %DEBUGREDIR%
-)
-if exist "%TEMP%\choiceEx.py" (
-    echo del /f /q "%TEMP%\choiceEx.py" >> "%UNRENLOG%"
-    del /f /q "%TEMP%\choiceEx.py" %DEBUGREDIR%
-)
-
-(
-    echo === Variables ===
-    set
-    echo === Variables ===
-)
-
-:: Restore modified configuration and we exit with the appropriate code
-"%SystemRoot%\System32\chcp.com" %OLD_CP% %DEBUGREDIR%
-
-:: Restore original console mode
-if not defined WT_SESSION (
-    echo "%SystemRoot%\System32\mode.com" con: cols=%ORIG_COLS% lines=%ORIG_LINES% >> "%UNRENLOG%"
-    "%SystemRoot%\System32\mode.com" con: cols=%ORIG_COLS% lines=%ORIG_LINES% %DEBUGREDIR%
-)
-
-:: Remove old bug entries
-%REGEXE% delete "HKCU\Console\MyScript" /f %DEBUGREDIR%
-%REGEXE% delete "HKCU\Console\UnRen-forall.bat" /f %DEBUGREDIR%
-
-if defined val exit !val!
-
-exit 0

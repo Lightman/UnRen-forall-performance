@@ -1189,13 +1189,13 @@ set "choice-.de=Einträge im Kontextmenü aus der Registrierung entfernen."
 set "choice-.ru=Удалить элемент контекстного меню из реестра."
 set "choice-.zh=从注册表中移除右键菜单项。"
 
-set "mquest.en=Your choice (1,2,a-n,p,r,s,t,u,+,-,x,z by default "
-set "mquest.fr=Votre choix (1, 2, a-n, p, r, s, t, u, +, -, x, z par défaut "
-set "mquest.es=Su elección (1,2,a-n,p,r,s,t,u,+,-,x,z por defecto "
-set "mquest.it=La tua scelta (1,2,a-n,p,r,s,t,u,+,-,x,z predefinito "
-set "mquest.de=Ihre Wahl (1,2,a-n,p,r,s,t,u,+,-,x,z für Standard "
-set "mquest.ru=Ваш выбор (1,2,a-n,p,r,s,t,u,+,-,x,z по умолчанию "
-set "mquest.zh=你的选择 (1, 2, a-n, p, r, s, t, u, +, -, 默认为 x, z): "
+set "mquest.en=Your choice (1,2,a-n,p,r,s,t,+,-,x,z by default "
+set "mquest.fr=Votre choix (1, 2, a-n, p, r, s, t, +, -, x, z par défaut "
+set "mquest.es=Su elección (1,2,a-n,p,r,s,t,+,-,x,z por defecto "
+set "mquest.it=La tua scelta (1,2,a-n,p,r,s,t,+,-,x,z predefinito "
+set "mquest.de=Ihre Wahl (1,2,a-n,p,r,s,t,+,-,x,z für Standard "
+set "mquest.ru=Ваш выбор (1,2,a-n,p,r,s,t,+,-,x,z по умолчанию "
+set "mquest.zh=你的选择 (1, 2, a-n, p, r, s, t, +, -, 默认为 x, z): "
 
 set "choicex.en=Exit"
 set "choicex.fr=Quitter"
@@ -1247,7 +1247,7 @@ echo        p) %CYA%!choicep.%LNG%!%RES%
 echo        r) %YEL%!choicer.%LNG%!%RES%
 echo        s) %YEL%!choices.%LNG%!%RES%
 echo        t) %CYA%!choicet.%LNG%!%RES%
-echo        u) %CYA%!choiceu.%LNG%!%RES%
+REM echo        u) %CYA%!choiceu.%LNG%!%RES%
 echo        z) %ORG%!choicez.%LNG%!%RES%
 echo.
 set OLDREG=0
@@ -1305,7 +1305,7 @@ if /i "%OPTION%" == "p" call :add_custom_addon
 if /i "%OPTION%" == "r" call :restore_files
 if /i "%OPTION%" == "s" call :delete_backups
 if /i "%OPTION%" == "t" call :extract_text
-if /i "%OPTION%" == "u" call :check_update
+REM if /i "%OPTION%" == "u" call :check_update
 if /i "%OPTION%" == "z" call :remove_username
 
 
@@ -2609,6 +2609,7 @@ goto :eof
 
 :: Replace batch file if updated an set relauch if needed
 :update_file
+goto :eof
 set "updating.en=Updating batch file: "
 set "updating.fr=Mise à jour du fichier batch : "
 set "updating.es=Actualizando archivo por lotes: "
@@ -2716,6 +2717,7 @@ goto :menu
 
 :: Verify if an update is necessary
 :check_update
+goto :eof
 :: This URL should point to a text file containing the latest version link
 set "upd_url=https://github.com/Lurmel/UnRen-forall/blob/main/UnRen-link.txt?raw=true"
 set "upd_link=UnRen-link"
