@@ -1,6 +1,6 @@
 @echo off
 
-:: Version 1.4 10/05/2026
+:: Version 1.5 11/28/2026
 :: Configuration file for all UnRen-*.bat scripts (UnRen-forall.bat, UnRen-legacy.bat, UnRen-current.bat, UnRen-current_styles_mod.bat)
 ::
 :: NOTE: Lines starting with "::" are comments (ignored by UnRen).
@@ -22,7 +22,7 @@
 ::   de = German
 ::   ru = Russian
 ::   zh = Chinese
-::set "LNG="
+::set "LNG=en"
 
 :: ============================================================================
 :: 2. DEFAULT MULTI-CHOICE OPTIONS FOR UnRen-forall.bat (MDEFS)
@@ -137,6 +137,14 @@ set "NOBACKUP=1"
 ::                 files (--clobber). If NOBACKUP=0, existing .rpy files are
 ::                 backed up to .rpy.org before being overwritten.
 ::set "OVERWRITE=1"
+
+:: ============================================================================
+:: 9. CUSTOM EXTRACTION DIRECTORY (EXTRACTDIR)
+:: ============================================================================
+:: Sets an alternative extraction directory instead of <GAMENAME>\game for RPA
+:: unpacking and text extraction. The directory is not validated automatically
+:: and must already exist if overridden.
+::set "EXTRACTDIR=C:\Temp\extract"
 
 
 :: End of configuration file

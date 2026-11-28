@@ -2,7 +2,7 @@
 
 A high-performance, offline edition of the multilingual **UnRen** toolkit for [Ren'Py](https://www.renpy.org/) visual novels (Ren'Py 6, 7, and 8+).
 
-Forked from [Lurmel/UnRen-forall](https://github.com/Lurmel/UnRen-forall) (`la_0.87 / le_9.8.15 / cu_9.8.15`).  
+Forked from [Lurmel/UnRen-forall](https://github.com/Lurmel/UnRen-forall) (`la_0.92 / le_9.8.26 / cu_9.8.26`).  
 Original UnRen script creation and maintenance credits go to **JoeLurmel**, **Sam**, **Gideon**, and **VepsrP** on F95zone.
 
 ---
@@ -123,6 +123,7 @@ Place [`UnRen-cfg.txt`](UnRen-cfg.txt) in the **same directory as the `.bat` scr
 | **`PROCESSALL`** | `0` | `1` | `0` prompts to unpack All `[A]` or Select `[S]` archives; `1` unpacks all archives and batch-decompiles automatically. |
 | **`NOBACKUP`** | `0` | `1` | `0` keeps `.rpa.org` / `.rpy.org` backups (restorable with `r`); `1` deletes `.rpa` archives after extraction and skips `.rpy.org` backups. |
 | **`OVERWRITE`** | `0` | *(commented → `0`)* | `0` prompts before overwriting existing `.rpy` files (defaults to No); `1` overwrites automatically (`--clobber`). |
+| **`EXTRACTDIR`** | `<game>\game` | *(commented)* | Custom extraction directory for RPA unpacking and text extraction (directory must already exist). |
 
 > [!WARNING]
 > The bundled [`UnRen-cfg.txt`](UnRen-cfg.txt) ships with `PROCESSALL=1` and `NOBACKUP=1` for fast, hands-free unpacking—meaning `.rpa` archives are **deleted after extraction**. Set `NOBACKUP=0` if you want UnRen to keep `.rpa.org` / `.rpy.org` backups instead.
