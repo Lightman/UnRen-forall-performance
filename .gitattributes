@@ -1,0 +1,10 @@
+*.bat text eol=crlf
+UnRen-cfg.txt text eol=crlf
+src/payloads/python/*.py text eol=crlf
+src/payloads/python/rpatool_*_loader.py text eol=lf
+src/payloads/renpy/*.rpy text eol=crlf
+src/payloads/unrpyc/** text eol=lf
+build.py text eol=lf
+*.md text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf

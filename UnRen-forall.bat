@@ -4,17 +4,25 @@
 :: Made by (SM) aka JoeLurmel @ f95zone.to, https://f95zone.to/threads/92717/post-17110063/
 :: This script is licensed under GNU GPL v3 — see LICENSE for details
 
-
 :: Get the current code page
 for /f "tokens=2 delims=:" %%a in ('%SystemRoot%\System32\chcp.com') do set "OLD_CP=%%a"
+set "OLD_CP=%OLD_CP: =%"
 :: Switch to code page 65001 for UTF-8
 "%SystemRoot%\System32\chcp.com" 65001 >nul
 
 
 :: In case it contains spaces, we need to use a temporary variable to avoid issues with delayed expansion
 set "TEMPDIR=%~1"
-if "%~1" == "--norestart" set "TEMPDIR=%~2"
 if "%~1" == "--norelaunch" set "TEMPDIR=%~2"
+
+set "NEW_COLS=110"
+set "NEW_LINES=60"
+set /a "NEW_LINES_UP=%NEW_LINES%+5"
+if not defined WT_SESSION goto :_no_wt
+if "%~1" == "--norelaunch" goto :_no_wt
+wt.exe --size %NEW_COLS%,%NEW_LINES% "%SystemRoot%\System32\cmd.exe" /c ""%~f0" --norelaunch "%TEMPDIR%""
+exit /b
+:_no_wt
 
 
 setlocal enabledelayedexpansion
@@ -27,7 +35,6 @@ set "URL_REF=https://f95zone.to/threads/92717/post-17110063/"
 set "SCRIPTDIR=%~dp0"
 set "SCRIPTNAME=%~nx0"
 set "BASENAME=%SCRIPTNAME:.bat=%"
-set "UPD_TDIR=%TEMP%\UnRenUpdate"
 set "UNRENLOG=%TEMP%\%BASENAME%.log"
 set "REGEXE=%SystemRoot%\System32\reg.exe"
 
@@ -84,40 +91,22 @@ if defined LNG call :lngtest
 
 if not defined LNG call :CheckLanguage
 
-if "%LOCALE%" == "fr-FR" if "%LNG%" == "zh" (
-    "%SystemRoot%\System32\chcp.com" 936 %DEBUGREDIR%
-) else if "%LNG%" == "zh" (
-    "%SystemRoot%\System32\chcp.com" "%OLD_CP%" %DEBUGREDIR%
+if "%LNG%" == "zh" (
+    if "%LOCALE%" == "fr-FR" (
+        "%SystemRoot%\System32\chcp.com" 936 %DEBUGREDIR%
+    ) else (
+        "%SystemRoot%\System32\chcp.com" %OLD_CP% %DEBUGREDIR%
+    )
 ) else if "%LNG%" == "ru" (
-    "%SystemRoot%\System32\chcp.com" "%OLD_CP%" %DEBUGREDIR%
+    "%SystemRoot%\System32\chcp.com" %OLD_CP% %DEBUGREDIR%
 )
 
 call :CheckPowershell
 
-:: Use wmic for older system or PowerShell for newer ones to get date and time
-set "datetime="
-set "WMICEXE=%SystemRoot%\System32\wbem\wmic.exe"
-if exist "%WMICEXE%" (
-    for /f "skip=1 tokens=1" %%a in ('%WMICEXE% os get LocalDateTime') do (
-        set "datetime=%%a"
-        goto :dbreak
-    )
-) else (
-    for /f "delims=" %%a in ('%PWRSHELL% -NoProfile -Command "(Get-Date -Format \"yyyyMMddHHmmss\")"') do (
-         set "datetime=%%a"
-         goto :dbreak
-    )
-)
-:dbreak
-:: Parse the datetime string
-set year=%datetime:~0,4%
-set month=%datetime:~4,2%
-set day=%datetime:~6,2%
-set hour=%datetime:~8,2%
-set minute=%datetime:~10,2%
-set second=%datetime:~12,2%
-set formatted_date=%month%/%day%/%year:~2,2%
-set formatted_time=%hour%:%minute%:%second%
+:: Use built-in DATE and TIME variables for instant startup logging
+set "formatted_date=%DATE%"
+set "formatted_time=%TIME:~0,8%"
+set "formatted_time=!formatted_time: =0!"
 
 
 :: Start the Log
@@ -126,9 +115,18 @@ echo UnRen-%NAME%.bat %VERSION%, started on %formatted_date% at %formatted_time%
 >> "%UNRENLOG%" echo.
 
 
+set "ANYKEY.en=Press any key to exit"
+set "ANYKEY.fr=Appuyez sur une touche pour quitter"
+set "ANYKEY.es=Presione cualquier tecla para salir"
+set "ANYKEY.it=Premere un tasto per uscire"
+set "ANYKEY.de=Drücken Sie eine beliebige Taste, um zu beenden"
+set "ANYKEY.ru=Нажмите любую клавишу для выхода"
+set "ANYKEY.zh=按任意键退出"
+
 :: Specific check for Windows 7, as it does not support ANSI colors by default.
 ::If Ansicon is not installed, display a warning message and exit the script.
-for /f "tokens=4-5 delims=. " %%i in ('ver') do set OSVERS=%%i.%%j
+set "OSVERS=10.0"
+if not exist "%SystemRoot%\System32\curl.exe" for /f "tokens=4-5 delims=. " %%i in ('ver') do set OSVERS=%%i.%%j
 if "%OSVERS%" == "6.1" (
     if exist "%SystemRoot%\ansicon.exe" (
         "%SystemRoot%\ansicon.exe" -i %DEBUGREDIR%
@@ -173,14 +171,7 @@ if "%OSVERS%" == "6.1" (
 :: Definition of reusable texts
 :: language dependent here, defined for each supported language.
 :: The script will use the appropriate one based on the detected or selected language.
-set "ANYKEY.en=Press any key to exit"
-set "ANYKEY.fr=Appuyez sur une touche pour quitter"
-set "ANYKEY.es=Presione cualquier tecla para salir"
-set "ANYKEY.it=Premere un tasto per uscire"
-set "ANYKEY.de=Drücken Sie eine beliebige Taste, um zu beenden"
-set "ANYKEY.ru=Нажмите любую клавишу для выхода"
-set "ANYKEY.zh=按任意键退出"
-
+(
 set "ARIGHT.en=Please run this script as an administrator to add the entry."
 set "ARIGHT.fr=Veuillez exécuter ce script en tant qu'administrateur pour ajouter l'entrée."
 set "ARIGHT.es=Por favor, ejecute este script como administrador para agregar la entrada."
@@ -216,7 +207,7 @@ set "FMOVE.zh=移动失败："
 set "APRESENT.en=Option already installed."
 set "APRESENT.fr=Option déjà installée."
 set "APRESENT.it=Opzione già installata."
-set "APRESENT.es=Opci&oacute;n ya instalada."
+set "APRESENT.es=Opción ya instalada."
 set "APRESENT.de=Option bereits installiert."
 set "APRESENT.ru=Опция уже установлена."
 set "APRESENT.zh=选项已安装。"
@@ -273,7 +264,7 @@ set "UNEXTRACT.en=Unable to extract:"
 set "UNEXTRACT.fr=Impossible d'extraire :"
 set "UNEXTRACT.es=No se puede extraer:"
 set "UNEXTRACT.it=Impossibile estrarre:"
-set "UNEXTRACT.de=Fehler beim Herunterladen von:"
+set "UNEXTRACT.de=Fehler beim Entpacken von:"
 set "UNEXTRACT.ru=Не удалось извлечь:"
 set "UNEXTRACT.zh=无法提取："
 
@@ -317,13 +308,13 @@ set "NOTFOUND.de=Keine Datei(en) gefunden"
 set "NOTFOUND.ru=Файл(ы) не найден(ы)"
 set "NOTFOUND.zh=找不到檔案"
 
-set "LOGCHK.en=Please check the "%UNRENLOG%" for details."
-set "LOGCHK.fr=Veuillez consulter le "%UNRENLOG%" pour plus de détails."
-set "LOGCHK.es=Por favor, consulte el "%UNRENLOG%" para más detalles."
-set "LOGCHK.it=Controlla il "%UNRENLOG%" per ulteriori dettagli."
-set "LOGCHK.de=Bitte überprüfen Sie das "%UNRENLOG%" auf Einzelheiten."
-set "LOGCHK.ru=Пожалуйста, проверьте "%UNRENLOG%" для получения дополнительных сведений."
-set "LOGCHK.zh=请查看 "%UNRENLOG%" 以了解详情。"
+set "LOGCHK.en=Please check the '%UNRENLOG%' for details."
+set "LOGCHK.fr=Veuillez consulter le '%UNRENLOG%' pour plus de détails."
+set "LOGCHK.es=Por favor, consulte el '%UNRENLOG%' para más detalles."
+set "LOGCHK.it=Controlla il '%UNRENLOG%' per ulteriori dettagli."
+set "LOGCHK.de=Bitte überprüfen Sie das '%UNRENLOG%' auf Einzelheiten."
+set "LOGCHK.ru=Пожалуйста, проверьте '%UNRENLOG%' для получения дополнительных сведений."
+set "LOGCHK.zh=请查看 '%UNRENLOG%' 以了解详情。"
 
 set "UNIT.en=bytes"
 set "UNIT.fr=octets"
@@ -332,128 +323,44 @@ set "UNIT.it=byte"
 set "UNIT.de=Bytes"
 set "UNIT.ru=байт"
 set "UNIT.zh=字节"
+
+set "decm10a.en=to"
+set "decm10a.fr=vers"
+set "decm10a.es=a"
+set "decm10a.it=a"
+set "decm10a.de=nach"
+set "decm10a.ru=в"
+set "decm10a.zh=到"
+)
 :: End of reusable texts
 
 
-:: Check if it's launched with Windows Terminal, and relaunch with correct size if not
-set "NEW_COLS=110"
-set "NEW_LINES=60"
-set /a "NEW_LINES_UP=%NEW_LINES%+5"
-if defined WT_SESSION if not "%~1" == "--norelaunch" if not "%~1" == "--norestart" (
-    REM To avoid infinite loop in case of wrong relaunch argument, we check if the second argument is --norelaunch and skip the relaunch if it's the case.
-    for /f "delims=" %%A in ('%SYSTEMROOT%\System32\where wt.exe') do set WT_PATH=%%A
-    wt.exe --size %NEW_COLS%,%NEW_LINES% "%SystemRoot%\System32\cmd.exe" /c "%~f0" --norelaunch
-    REM start "%SCRIPTNAME%" "%SystemRoot%\System32\cmd.exe" /c ""%~0" --norelaunch""
-    exit /b
-)
+:: Window size variables already initialized above
 
 if not defined WT_SESSION (
-    REM Set the cmd screen size with backup of old settings
+    REM Set the cmd screen size with backup of old settings (pure batch numeric check)
     set "count=0"
     for /f "tokens=*" %%A in ('"%SystemRoot%\System32\mode.com" con') do (
-        REM Split the line into tokens
         for %%B in (%%A) do (
-            set "val=%%B"
-            REM Check if it's a number
-            echo !val! |  "%SystemRoot%\System32\findstr.exe" /r "[0-9][0-9]" >nul
-            if !errorlevel! EQU 0 (
+            set "num="
+            set /a "num=%%B" 2>nul
+            if "!num!" == "%%B" if !num! GEQ 10 (
                 set /a count+=1
-                if !count! EQU 1 (
-                    set "ORIG_LINES=!val!"
-                )
-                if !count! EQU 2 (
-                    set "ORIG_COLS=!val!"
-                )
+                if !count! EQU 1 set "ORIG_LINES=!num!"
+                if !count! EQU 2 set "ORIG_COLS=!num!"
             )
         )
     )
-    %SystemRoot%\System32\mode.com con: cols=%NEW_COLS% lines=%NEW_LINES_UP% %DEBUGREDIR%
     %SystemRoot%\System32\mode.com con: cols=%NEW_COLS% lines=%NEW_LINES% %DEBUGREDIR%
 )
 
 :: Run only one time
 :thanks
-set "thanks1.en=A font must be installed to display the script correctly."
-set "thanks1.fr=Une police doit être installée pour afficher correctement le script."
-set "thanks1.es=Se debe instalar una fuente para mostrar correctamente el script."
-set "thanks1.it=È necessario installare un font per visualizzare correttamente lo script."
-set "thanks1.de=Eine Schriftart muss installiert werden, um das Skript korrekt anzuzeigen."
-set "thanks1.ru=Для правильного отображения скрипта необходимо установить шрифт."
-set "thanks1.zh=必须安装字体才能正确显示脚本。"
-
-set "thanks2.en=Please click Yes on the administrator prompt that will follow."
-set "thanks2.fr=Veuillez cliquer sur Oui à l'invite d'administrateur qui suivra."
-set "thanks2.es=Haga clic en Sí en el aviso de administrador que seguirá."
-set "thanks2.it=Fare clic su Sì al prompt dell'amministratore che seguirà."
-set "thanks2.de=Bitte klicken Sie auf Ja in der Administratoraufforderung, die folgen wird."
-set "thanks2.ru=Пожалуйста, нажмите Да в появившемся запросе администратора."
-set "thanks2.zh=请在随后的管理员提示中单击“是”。"
-
-set "thanks3.en=Font installed, please restart the script."
-set "thanks3.fr=Police installée, veuillez relancer le script."
-set "thanks3.es=Fuente instalada, por favor reinicie el script."
-set "thanks3.it=Font installato, si prega di riavviare lo script."
-set "thanks3.de=Schriftart installiert, bitte starten Sie das Skript neu."
-set "thanks3.ru=Шрифт установлен, пожалуйста, перезапустите скрипт."
-set "thanks3.zh=字体已安装，请重新启动脚本。"
-
-::Force the Thanks dsplay for debug.
-::%REGEXE% delete "HKCU\Software\UnRen" /va /f %DEBUGREDIR%
-
-:: Install the fonts if it's not already done, and add registry entry for console to be able to use it.
-:: Delete the previous entry of UnRen, to force the Thanks display at the first launch after the installation, and not on every launch.
-if exist "%SCRIPTDIR%\fonts\unifont-16.0.04.ttf" if not exist "%SystemRoot%\Fonts\unifont-16.0.04.ttf" (
-    %REGEXE% query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Console\TrueTypeFont" /f "Unifont Moyen" %DEBUGREDIR%
-    if %errorlevel% neq 0 (
-        net session %DEBUGREDIR%
-        if !errorlevel! neq 0 (
-            echo "!thanks1.%LNG%!"
-            echo "!thanks2.%LNG%!"
-            pause
-            powershell -Command "Start-Process '%~f0' -Verb RunAs"
-            exit /b
-        )
-        copy /y "%SCRIPTDIR%\fonts\unifont-16.0.04.ttf" "%SystemRoot%\Fonts" %DEBUGREDIR%
-        %REGEXE% add "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Console\TrueTypeFont" /v "000" /t REG_SZ /d "Unifont Moyen" /f %DEBUGREDIR%
-        powershell -Command "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public class FontInstaller {[DllImport(\"gdi32.dll\")]public static extern int AddFontResource(string lpFileName);[DllImport(\"user32.dll\")]public static extern int SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);}';[FontInstaller]::AddFontResource('%SystemRoot%\Fonts\unifont-16.0.04.ttf');[FontInstaller]::SendMessage([IntPtr]0xFFFF, 0x001D, [IntPtr]0, [IntPtr]0);"
-        echo "!thanks3.%LNG%!"
-        pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-        exit /b
-    ) else (
-        REM %REGEXE% delete "HKCU\Software\UnRen" /va /f %DEBUGREDIR%
-    )
-)
 %REGEXE% query "HKCU\Software\UnRen" /v Thanks %DEBUGREDIR%
 if %errorlevel% EQU 0 (
     goto :nothanks
 )
 
-:: Check if already restarted
-if "%~1" == "--norestart" (
-    shift
-    goto :already_restarted
-)
-
-:: Save cmd.exe parameters for later use
-for /f "tokens=2*" %%A in ('%REGEXE% query "HKCU\Console" /v FaceName 2^>nul') do set "OLD_FACE=%%B"
-for /f "tokens=2*" %%A in ('%REGEXE% query "HKCU\Console" /v FontSize 2^>nul') do set "OLD_SIZE=%%B"
-for /f "tokens=2*" %%A in ('%REGEXE% query "HKCU\Console" /v FontFamily 2^>nul') do set "OLD_FAMILY=%%B"
-for /f "tokens=2*" %%A in ('%REGEXE% query "HKCU\Console" /v FontWeight 2^>nul') do set "OLD_WEIGHT=%%B"
-
-:: Set "DejaVu Sans Mono" font for better display of the message.
-:: This is done by adding registry entries. The script will be relaunched with the new settings,
-:: and the old settings will be restored at the end of the script.
-%REGEXE% add "HKCU\Console" /v FaceName /t REG_SZ /d "Unifont Moyen" /f %DEBUGREDIR%
-%REGEXE% add "HKCU\Console" /v FontSize /t REG_DWORD /d 0x000E0010 /f %DEBUGREDIR%
-%REGEXE% add "HKCU\Console" /v FontFamily /t REG_DWORD /d 0x00000040 /f %DEBUGREDIR%
-%REGEXE% add "HKCU\Console" /v FontWeight /t REG_DWORD /d 0x00000190 /f %DEBUGREDIR%
-
-:: Not relaunched yet → relaunch
-setlocal disabledelayedexpansion
-start "%SCRIPTNAME%" "%SystemRoot%\System32\cmd.exe" /c ""%~0" --norestart "%TEMPDIR%" "%LNG%""
-exit /b
-
-:already_restarted
 set "thanks4.en=May the Force be with those who support me:"
 set "thanks4.fr=Que la Force soit avec celles et ceux qui me soutiennent :"
 set "thanks4.es=Que la Fuerza esté con quienes me apoyan:"
@@ -527,31 +434,6 @@ call :center "%CYA%Gen Urobuchi%RES%."
 timeout /T 5 >nul
 color
 
-:: Restore cmd.exe parameters
-if defined OLD_FACE (
-   %REGEXE% add "HKCU\Console" /v FaceName /t REG_SZ /d "%OLD_FACE%" /f >nul
-) else (
-   %REGEXE% delete "HKCU\Console" /v FaceName /f %DEBUGREDIR%
-)
-
-if defined OLD_SIZE (
-   %REGEXE% add "HKCU\Console" /v FontSize /t REG_DWORD /d %OLD_SIZE% /f >nul
-) else (
-   %REGEXE% delete "HKCU\Console" /v FontSize /f %DEBUGREDIR%
-)
-
-if defined OLD_FAMILY (
-   %REGEXE% add "HKCU\Console" /v FontFamily /t REG_DWORD /d %OLD_FAMILY% /f >nul
-) else (
-   %REGEXE% delete "HKCU\Console" /v FontFamily /f %DEBUGREDIR%
-)
-
-if defined OLD_WEIGHT (
-   %REGEXE% add "HKCU\Console" /v FontWeight /t REG_DWORD /d %OLD_WEIGHT% /f >nul
-) else (
-   %REGEXE% delete "HKCU\Console" /v FontWeight /f %DEBUGREDIR%
-)
-
 %REGEXE% add "HKCU\Software\UnRen" /v Thanks /t REG_DWORD /d 1 /f >nul
 
 :nothanks
@@ -563,6 +445,7 @@ call :check_all_files
 
 
 :: Set the working directory
+(
 set "wdir1.en=Error The specified directory does not exist."
 set "wdir1.fr=Erreur Le répertoire spécifié n'existe pas."
 set "wdir1.es=Error El directorio especificado no existe."
@@ -586,6 +469,7 @@ set "wdir3.it=Verifica l'accesso in scrittura alla directory di gioco"
 set "wdir3.de=Testen des Schreibzugriffs auf das Spieledirectory"
 set "wdir3.ru=Проверка доступа на запись в каталог игры"
 set "wdir3.zh=测试对游戏目录的写入权限"
+)
 
 :: Check if game path is provided and set it
 set "LAUNCHED_WDIR=0"
@@ -632,7 +516,7 @@ if "!TEMPDIR!" == "" (
     )
 ) else (
     set "WORKDIR=!TEMPDIR!"
-    if "%WORKDIR%" == "." (
+    if "!WORKDIR!" == "." (
         set "WORKDIR=%cd%"
     )
     set "LAUNCHED_WDIR=1"
@@ -645,34 +529,50 @@ set "WORKDIR=%WORKDIR:"=%"
 :: Normalize WORKDIR to an absolute path
 for %%A in ("%WORKDIR%") do set "WORKDIR=%%~fA"
 
-:: Check if WORKDIR is a valid path
-set "HAS_BAD="
-:: Characters that CAN appear in a valid Windows path but WILL break batch logic:
-setlocal disabledelayedexpansion
-echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"!" >nul && (
-    call set "HAS_BAD=!"
-)
-echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"&" >nul && (
-    if not defined HAS_BAD (
-        call set "HAS_BAD=&"
-    ) else (
-        call set "HAS_BAD=%%HAS_BAD%%,&"
+:: If game, lib, or renpy is missing in WORKDIR, check 1-2 subfolder levels for the actual game root
+if not exist "%WORKDIR%\game" goto :_check_subfolders
+if not exist "%WORKDIR%\lib" goto :_check_subfolders
+if not exist "%WORKDIR%\renpy" goto :_check_subfolders
+goto :_subfolders_done
+:_check_subfolders
+for /d %%D in ("%WORKDIR%\*") do (
+    if exist "%%~fD\game" if exist "%%~fD\lib" if exist "%%~fD\renpy" (
+        set "WORKDIR=%%~fD"
+        goto :_subfolders_done
     )
 )
-rem if not "%WORKDIR%"=="%WORKDIR: =%" (
-    rem if not defined HAS_BAD (
-        rem call set "HAS_BAD= "
-    rem ) else (
-        rem call set "HAS_BAD=%%HAS_BAD%%, "
-    rem )
-rem )
-endlocal & set "HAS_BAD=%HAS_BAD%"
-for %%C in ("(" ")" "=" ";" "'" "`" "[" "]" "{" "}" "+" "~") do (
-    echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"%%~C" >nul && (
+for /d %%D in ("%WORKDIR%\*") do (
+    for /d %%E in ("%%~fD\*") do (
+        if exist "%%~fE\game" if exist "%%~fE\lib" if exist "%%~fE\renpy" (
+            set "WORKDIR=%%~fE"
+            goto :_subfolders_done
+        )
+    )
+)
+:_subfolders_done
+
+:: Check if WORKDIR is a valid path (fast-path in-memory check; only runs findstr if bad char exists)
+set "HAS_BAD="
+set "_NEEDS_CHECK="
+for /f "tokens=1* delims=!&=;'`[]{}+~" %%A in ("_%WORKDIR%_") do if not "%%B" == "" set "_NEEDS_CHECK=1"
+if defined _NEEDS_CHECK (
+    echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"!" >nul && (
+        call set "HAS_BAD=!"
+    )
+    echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"&" >nul && (
         if not defined HAS_BAD (
-            call set "HAS_BAD=%%~C"
+            call set "HAS_BAD=&"
         ) else (
-            call set "HAS_BAD=%%HAS_BAD%%,%%~C"
+            call set "HAS_BAD=%%HAS_BAD%%,&"
+        )
+    )
+    for %%C in ("=" ";" "'" "`" "[" "]" "{" "}" "+" "~") do (
+        echo "%WORKDIR%" | "%SystemRoot%\System32\findstr.exe" /C:"%%~C" >nul && (
+            if not defined HAS_BAD (
+                call set "HAS_BAD=%%~C"
+            ) else (
+                call set "HAS_BAD=%%HAS_BAD%%,%%~C"
+            )
         )
     )
 )
@@ -697,7 +597,7 @@ setlocal disabledelayedexpansion
 for /f "delims=" %%A in ("%WORKDIR%") do (
     endlocal
     cd /d "%%A"
-    if %errorlevel% NEQ 0 (
+    if errorlevel 1 (
         call :elog "%NOK%" "!wdir1.%LNG%!%RES%"
         call :elog .
         call :elog "    !wdir2.%LNG%!"
@@ -735,12 +635,6 @@ set "reqdir1.de=Überprüfung der Existenz der Verzeichnisse game, lib, renpy"
 set "reqdir1.ru=Проверка наличия каталогов game, lib, renpy"
 set "reqdir1.zh=检查 game、lib、renpy 目录是否存在"
 
-setlocal disabledelayedexpansion
-for /f "delims=" %%A in ("%WORKDIR%") do (
-    endlocal
-    cd /d "%%A"
-)
-set "missing="
 call :elog -n "%EMPTY%" "!reqdir1.%LNG%!..."
 set "missing="
 if not exist ".\game" (
@@ -814,6 +708,15 @@ If exist "%TEMP%\%BASENAME%.log" (
 )
 set "UNRENLOG=%WORKDIR%\%BASENAME%.log"
 set "UNRENLOG=%UNRENLOG:"=%"
+if %DEBUGLEVEL% GEQ 1 set "DEBUGREDIR=>>"!UNRENLOG!" 2>&1"
+if %DEBUGLEVEL% EQU 0 set "DEBUGREDIR=1>nul 2>>"!UNRENLOG!""
+set "LOGCHK.en=Please check the '%UNRENLOG%' for details."
+set "LOGCHK.fr=Veuillez consulter le '%UNRENLOG%' pour plus de détails."
+set "LOGCHK.es=Por favor, consulte el '%UNRENLOG%' para más detalles."
+set "LOGCHK.it=Controlla il '%UNRENLOG%' per ulteriori dettagli."
+set "LOGCHK.de=Bitte überprüfen Sie das '%UNRENLOG%' auf Einzelheiten."
+set "LOGCHK.ru=Пожалуйста, проверьте '%UNRENLOG%' для получения дополнительных сведений."
+set "LOGCHK.zh=请查看 '%UNRENLOG%' 以了解详情。"
 
 call :DisplayVars "Startup phase"
 
@@ -862,25 +765,44 @@ call :DisplayVars "Startup phase"
 ::Check different Python available the system and select the best one and Ren'Py version
 call :CheckPythonSystem
 call :CheckPythonGame
+
+:: Pre-select PYTHONSYST from PYTHONMAJOR before CheckRenPyVersion so b64decode uses Python instead of PowerShell
+set "PYTHONSYST="
+set "PYOPTS="
+if "%PYTHONMAJOR%" == "3" if defined PYTHONV3 (
+    set "PYTHONSYST=!PYTHONV3!"
+    set "PYOPTS=!PYTHONV3OPTS!"
+)
+if "%PYTHONMAJOR%" == "2" if defined PYTHONV2 (
+    set "PYTHONSYST=!PYTHONV2!"
+    set "PYOPTS=!PYTHONV2OPTS!"
+)
+if not defined PYTHONSYST (
+    set "PYTHONSYST=!PYTHONGAME!"
+    set "PYOPTS=!PYNOASSERT!"
+)
+
 call :CheckRenPyVersion
 
-
-:: Use the correct Python system version based on the detected Ren'Py version
-:: or use the default Python game version
+:: Refine PYTHONSYST based on the detected Ren'Py version
 set "PYTHONSYST="
 set "PYOPTS="
 if %RENPYVERSION% GEQ 8 if defined PYTHONV3 (
-    set "PYTHONSYST=%PYTHONV3%"
-    set "PYOPTS=%PYTHONV3OPTS%"
+    set "PYTHONSYST=!PYTHONV3!"
+    set "PYOPTS=!PYTHONV3OPTS!"
 )
 if %RENPYVERSION% LEQ 7 if defined PYTHONV2 (
-    set "PYTHONSYST=%PYTHONV2%"
-    set "PYOPTS=%PYTHONV2OPTS%"
+    set "PYTHONSYST=!PYTHONV2!"
+    set "PYOPTS=!PYTHONV2OPTS!"
 )
 if not defined PYTHONSYST (
-    set "PYTHONSYST=%PYTHONGAME%"
-    set "PYOPTS=%PYNOASSERT%"
+    set "PYTHONSYST=!PYTHONGAME!"
+    set "PYOPTS=!PYNOASSERT!"
 )
+
+
+:: Display all the variables in the log for debugging purpose
+call :DisplayVars "Init phase"
 
 
 :: Set the colors and default choice
@@ -909,10 +831,6 @@ if "%LAUNCHED_WDIR%" == "1" (
         goto exitn
     )
 )
-
-
-:: Display all the variables in the log for debugging purpose
-call :DisplayVars "Init phase"
 
 
 :: Splash screen
@@ -1148,7 +1066,7 @@ set "choicer.ru=Восстановление исходных файлов."
 set "choicer.zh=還原原始檔案。"
 
 set "choices.en=Deleting backups."
-set "choices.fr=Suppresion des sauvegardes."
+set "choices.fr=Suppression des sauvegardes."
 set "choices.es=Eliminación de las copias de seguridad."
 set "choices.it=Eliminazione dei backup."
 set "choices.de=Löschen der Sicherungskopien."
@@ -1162,14 +1080,6 @@ set "choicet.it=Estrai il testo a scopo di traduzione"
 set "choicet.de=Text zum Übersetzen extrahieren"
 set "choicet.ru=Извлечь текст для перевода"
 set "choicet.zh=提取文本用于翻译目的"
-
-set "choiceu.en=Start update check for UnRen and its components."
-set "choiceu.fr=Lancer la vérification des mises à jour pour UnRen et ses composants."
-set "choiceu.es=Iniciar la verificación de actualizaciones para UnRen y sus componentes."
-set "choiceu.it=Avvia il controllo degli aggiornamenti per UnRen e i suoi componenti."
-set "choiceu.de=Starten Sie die Update-Prüfung für UnRen und seine Komponenten."
-set "choiceu.ru=Начать проверку обновлений для UnRen и его компонентов."
-set "choiceu.zh=开始检查 UnRen 及其组件的更新"
 
 set "minfo2.en=The following choices require administrative privileges."
 set "minfo2.fr=Les choix suivants nécessitent des privilèges administrateurs."
@@ -1209,7 +1119,7 @@ set "mquest.es=Su elección (1,2,a-n,p,r,s,t,+,-,x,z por defecto "
 set "mquest.it=La tua scelta (1,2,a-n,p,r,s,t,+,-,x,z predefinito "
 set "mquest.de=Ihre Wahl (1,2,a-n,p,r,s,t,+,-,x,z für Standard "
 set "mquest.ru=Ваш выбор (1,2,a-n,p,r,s,t,+,-,x,z по умолчанию "
-set "mquest.zh=你的选择 (1, 2, a-n, p, r, s, t, +, -, 默认为 x, z): "
+set "mquest.zh=您的选择（1, 2, a-n, p, r, s, t, +, -, x, z 默认 "
 
 set "choicex.en=Exit"
 set "choicex.fr=Quitter"
@@ -1219,7 +1129,7 @@ set "choicex.de=Beenden"
 set "choicex.ru=Выход"
 set "choicex.zh=退出"
 
-set "choicez.en=Suppress all your usernamme from logfile."
+set "choicez.en=Suppress all your username from logfile."
 set "choicez.fr=Supprimer tous vos noms d'utilisateur du fichier journal."
 set "choicez.es=Suprimir todos sus nombres de usuario del archivo de registro."
 set "choicez.it=Eliminare tutti i tuoi nomi utente dal file di log."
@@ -1237,9 +1147,9 @@ set "uchoice.zh=未知选择："
 
 :: Menu display
 echo.
-call :center "!MTITLE1.%LNG%!%YEL%%WORKDIR%%RES%"
-if not defined EXTRACTDIR set "EXTRACTDIR=%WORKDIR%\game"
-call :center "!MTITLE2.%LNG%!%YEL%%EXTRACTDIR%%RES%"
+call :center "!MTITLE1.%LNG%!%YEL%!WORKDIR!%RES%"
+if not defined EXTRACTDIR set "EXTRACTDIR=!WORKDIR!\game"
+call :center "!MTITLE2.%LNG%!%YEL%!EXTRACTDIR!%RES%"
 echo.
 echo        1) %ESC1%!choice1.%LNG%!%RES%
 echo        2) %ESC2%!choice2.%LNG%!%RES%
@@ -1263,11 +1173,12 @@ echo        p) %CYA%!choicep.%LNG%!%RES%
 echo        r) %YEL%!choicer.%LNG%!%RES%
 echo        s) %YEL%!choices.%LNG%!%RES%
 echo        t) %CYA%!choicet.%LNG%!%RES%
-REM echo        u) %CYA%!choiceu.%LNG%!%RES%
 echo        z) %ORG%!choicez.%LNG%!%RES%
 echo.
-set OLDREG=0
-call :check_old_reg
+if not defined OLDREG (
+    set OLDREG=0
+    call :check_old_reg
+)
 if %OLDREG% EQU 1 (
     echo        %YEL%!minfo2.%LNG%!%RES%
 ) else (
@@ -1303,30 +1214,29 @@ if "%OPTION%" == "2" (
     call "%SCRIPTDIR%UnRen-current.bat" "!WORKDIR!"
     goto exitn
 )
-if /i "%OPTION%" == "a" call :console
-if /i "%OPTION%" == "b" call :debug
-if /i "%OPTION%" == "c" call :skip
-if /i "%OPTION%" == "d" call :skipall
-if /i "%OPTION%" == "e" call :rollback
-if /i "%OPTION%" == "f" call :quick
-if /i "%OPTION%" == "g" call :qmenu
-if /i "%OPTION%" == "h" call :add_ugu
-if /i "%OPTION%" == "i" call :add_ucd
-if /i "%OPTION%" == "j" call :add_utbox
-if /i "%OPTION%" == "k" call :add_urm
-if /i "%OPTION%" == "l" call :replace_anyname
-if /i "%OPTION%" == "m" call :multiChoice
-if /i "%OPTION%" == "n" call :nasty_sync
-if /i "%OPTION%" == "p" call :add_custom_addon
-if /i "%OPTION%" == "r" call :restore_files
-if /i "%OPTION%" == "s" call :delete_backups
-if /i "%OPTION%" == "t" call :extract_text
-REM if /i "%OPTION%" == "u" call :check_update
-if /i "%OPTION%" == "z" call :remove_username
+if /i "%OPTION%" == "a" goto :console
+if /i "%OPTION%" == "b" goto :debug
+if /i "%OPTION%" == "c" goto :skip
+if /i "%OPTION%" == "d" goto :skipall
+if /i "%OPTION%" == "e" goto :rollback
+if /i "%OPTION%" == "f" goto :quick
+if /i "%OPTION%" == "g" goto :qmenu
+if /i "%OPTION%" == "h" goto :add_ugu
+if /i "%OPTION%" == "i" goto :add_ucd
+if /i "%OPTION%" == "j" goto :add_utbox
+if /i "%OPTION%" == "k" goto :add_urm
+if /i "%OPTION%" == "l" goto :replace_anyname
+if /i "%OPTION%" == "m" goto :multiChoice
+if /i "%OPTION%" == "n" goto :nasty_sync
+if /i "%OPTION%" == "p" goto :add_custom_addon
+if /i "%OPTION%" == "r" goto :restore_files
+if /i "%OPTION%" == "s" goto :delete_backups
+if /i "%OPTION%" == "t" goto :extract_text
+if /i "%OPTION%" == "z" goto :remove_username
 
 
-if "%OPTION%" == "+" call :add_reg
-if "%OPTION%" == "-" call :remove_reg
+if "%OPTION%" == "+" goto :add_reg
+if "%OPTION%" == "-" goto :remove_reg
 
 if /i "%OPTION%" == "x" goto exitn
 
@@ -1337,6 +1247,894 @@ timeout /T 2 >nul
 goto :menu
 
 
+:: All your choices in one shot
+:multiChoice
+if not defined MDEFS (
+    set "MDEFS=acefg"
+)
+
+set "muquest.en=Your choice (a-l,t,+,- by default [%MDEFS%]):"
+set "muquest.fr=Votre choix (a-l,t,+,- par défaut [%MDEFS%]) :"
+set "muquest.es=Su elección (a-l,t,+,- por defecto [%MDEFS%]):"
+set "muquest.it=La tua scelta (a-l,t,+,- predefinita [%MDEFS%]):"
+set "muquest.de=Ihre Auswahl (a-l,t,+,- standardmäßig [%MDEFS%]):"
+set "muquest.ru=Ваш выбор (a-l,t,+,- по умолчанию [%MDEFS%]):"
+set "muquest.zh=你的选择 (a-l,t,+,-, 默认为 [%MDEFS%]):"
+
+:: Ask user to enter multiple choices (e.g. a b c or abc)
+echo.
+echo.
+set "mchoice="
+set /p "mchoice=!muquest.%LNG%! "
+if not defined mchoice set "mchoice=%MDEFS%"
+set "mchoice=!mchoice: =!"
+
+(
+set "MACT.a=console"
+set "MACT.b=debug"
+set "MACT.c=skip"
+set "MACT.d=skipall"
+set "MACT.e=rollback"
+set "MACT.f=quick"
+set "MACT.g=qmenu"
+set "MACT.h=add_ugu"
+set "MACT.i=add_ucd"
+set "MACT.j=add_utbox"
+set "MACT.k=add_urm"
+set "MACT.l=replace_anyname"
+set "MACT.t=extract_text"
+set "MACT.+=add_reg"
+set "MACT.-=remove_reg"
+)
+
+:: Process each character in input, in order (pure batch, zero external spawns)
+for /L %%I in (0,1,15) do (
+    set "CHAR=!mchoice:~%%I,1!"
+    if "!CHAR!" == "" goto :end_check
+    set "MLABEL="
+    for %%# in (!CHAR!) do set "MLABEL=!MACT.%%#!"
+    if not defined MLABEL (
+        echo.
+        echo %RED%!uchoice.%LNG%! %YEL%!CHAR!%RES%
+        timeout /t 2 %DEBUGREDIR%
+        echo.
+    ) else (
+        call :!MLABEL!
+    )
+)
+:end_check
+
+echo.
+echo.
+pause
+goto :menu
+
+
+:: Check if old registry key is present and require Administrator rights to remove it
+:check_old_reg
+echo %REGEXE% query "HKLM\Software\Classes\Directory\shell\Run%SCRIPTNAME%" >> "%UNRENLOG%"
+%REGEXE% query "HKLM\Software\Classes\Directory\shell\Run%SCRIPTNAME%" %DEBUGREDIR%
+if %errorlevel% EQU 0 (
+    set OLDREG=1
+) else (
+    set OLDREG=0
+)
+exit /b
+
+
+:: Remove username from the log file.
+:remove_username
+setlocal enabledelayedexpansion
+set "templog=%UNRENLOG%.temp"
+
+call :elog -n "%EMPTY%" "!choicez.%LNG%!..."
+if exist "%UNRENLOG%" (
+    echo "%PWRSHELL%" -NoProfile -Command "(Get-Content -Raw -Path '%UNRENLOG%') -replace '(?i)\\Users\\[^\\]+', '\Users\XXX' | Set-Content -Path '%templog%' -Encoding UTF8" >> "%UNRENLOG%"
+    "%PWRSHELL%" -NoProfile -Command "(Get-Content -Raw -Path '%UNRENLOG%') -replace '(?i)\\Users\\[^\\]+', '\Users\XXX' | Set-Content -Path '%templog%' -Encoding UTF8" %DEBUGREDIR%
+    if !errorlevel! EQU 0 (
+        move /y "%templog%" "%UNRENLOG%" %DEBUGREDIR%
+        call :elog "%OK%"
+        timeout /T 2 >nul
+    ) else (
+        call :elog "%NOK%" "!LOGCHK.%LNG%!"
+        timeout /T 2 >nul
+    )
+) else (
+    call :elog "%NOK%" "!FNOTFOUND.%LNG%! %YEL%%UNRENLOG%%RES%"
+    timeout /T 2 >nul
+)
+
+endlocal
+goto :finish
+
+
+:: Params:
+:: 1 - Message to display
+:: 2 - Choices list (e.g. "YN" for Yes/No)
+:: 3 - Default choice (e.g. "N" for No)
+:: 4 - Timeout in seconds (e.g. "10" for 10 seconds)
+:: 5 - Additional options (optional) (e.g. "-rawMsg" to not encapsulate the default choice in the choice list)
+:choiceEx
+setlocal enabledelayedexpansion
+set "choiceEx=%TEMP%\choiceEx.py"
+if not exist "%choiceEx%" if not defined ALREADYCREATED (
+    >"%choiceEx%.b64" (
+        <nul set /p="IyEvdXNyL2Jpbi9lbnYgcHl0aG9uDQojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQ0KDQppbXBvcnQgc3lzDQppbXBvcnQgdGltZQ0KaW1wb3J0IG1zdmNydA0KaW1wb3J0IGNvZGVjcw0KDQppZiBzeXMudmVyc2lvbl9pbmZvWzBdIDwgMzoNCiAgICBpbXBvcnQgY3R5cGVzDQogICAgIyBGb3JjZSBsYSBjb25zb2xlIFdpbmRvd3MgZW4gVVRGLTgNCiAgICBjdHlwZXMud2luZGxsLmtlcm5lbDMyLlNldENvbnNvbGVDUCg2NTAwMSkNCiAgICBjdHlwZXMud2luZGxsLmtlcm5lbDMyLlNldENvbnNvbGVPdXRwdXRDUCg2NTAwMSkNCg0KICAgICMgQ1JVQ0lBTDogRW52ZWxvcHBlIHN0ZG91dCBhdmVjIHVuIHdyaXRlciBVVEYtOA0KICAgIHN5cy5zdGRvdXQgPSBjb2RlY3MuZ2V0d3JpdGVyKCd1dGYtOCcpKHN5cy5zdGRvdXQpDQogICAgc3lzLnN0ZGVyciA9IGNvZGVjcy5nZXR3cml0ZXIoJ3V0Zi04Jykoc3lzLnN0ZGVycikNCg0KIyBHw6hyZSBsZXMgZGV1eCBQeXRob24gMiBldCAzDQppZiBzeXMudmVyc2lvbl9pbmZvWzBdIDwgMzoNCiAgICByYXdfbXNnID0gc3lzLmFyZ3ZbMV0NCiAgICBpZiBpc2luc3RhbmNlKHJhd19tc2csIHN0cik6DQogICAgICAgIGZvciBfZW5jIGluICgndXRmLTgnLCAnbWJjcycsICdsYXRpbi0xJyk6DQogICAgICAgICAgICB0cnk6DQogICAgICAgICAgICAgICAgbXNnID0gcmF3X21zZy5kZWNvZGUoX2VuYykNCiAgICAgICAgICAgICAgICBicmVhaw0KICAgICAgICAgICAgZXhjZXB0IFVuaWNvZGVEZWNvZGVFcnJvcjoNCiAgICAgICAgICAgICAgICBwYXNzDQogICAgZWxzZToNCiAgICAgICAgbXNnID0gcmF3X21zZw0KZWxzZToNCiAgICBtc2cgPSBzeXMuYXJndlsxXQ0KDQpjaG9pY2VzICAgICA9IHN5cy5hcmd2WzJdLnVwcGVyKCkNCmRlZmF1bHQgICAgID0gc3lzLmFyZ3ZbM10udXBwZXIoKQ0KdGltZW91dCAgICAgPSBpbnQoc3lzLmFyZ3ZbNF0pDQpyYXcgICAgICAgICA9IChsZW4oc3lzLmFyZ3YpID4gNSBhbmQgc3lzLmFyZ3ZbNV0gPT0gIi1yYXdNc2ciKQ0KDQppZiByYXc6DQogICAgZGlzcGxheSA9IG1zZw0KZWxzZToNCiAgICBkaXNwID0gWyJbJXNdIiAlIGMgaWYgYyA9PSBkZWZhdWx0IGVsc2UgYyBmb3IgYyBpbiBjaG9pY2VzXQ0KICAgIGRpc3BsYXkgPSAiJXMgKCVzLCB0aW1lb3V0ICVzcykgOiAiICUgKG1zZywgJy8nLmpvaW4oZGlzcCksIHRpbWVvdXQpDQoNCnN5cy5zdGRvdXQud3JpdGUoZGlzcGxheSkNCnN5cy5zdGRvdXQuZmx1c2goKQ0KDQplbmQgPSB0aW1lLnRpbWUoKSArIHRpbWVvdXQNCnJlc3VsdCA9IGRlZmF1bHQNCg0Kd2hpbGUgdGltZS50aW1lKCkgPCBlbmQ6DQogICAgaWYgbXN2Y3J0LmtiaGl0KCk6DQogICAgICAgIGtleSA9IG1zdmNydC5nZXR3Y2goKQ0KICAgICAgICBpZiBrZXkgaW4gKHUnXHgwMCcsIHUnXHhlMCcpOg0KICAgICAgICAgICAgaWYgbXN2Y3J0LmtiaGl0KCk6DQogICAgICAgICAgICAgICAgbXN2Y3J0LmdldHdjaCgpDQogICAgICAgICAgICBjb250aW51ZQ0KICAgICAgICBpZiBrZXkgPT0gdSJcciI6ICAjIEVudGVyDQogICAgICAgICAgICBicmVhaw0KICAgICAgICBrZXkgPSBrZXkudXBwZXIoKQ0KICAgICAgICBpZiBrZXkgaW4gY2hvaWNlczoNCiAgICAgICAgICAgIHJlc3VsdCA9IGtleQ0KICAgICAgICAgICAgYnJlYWsNCiAgICB0aW1lLnNsZWVwKDAuMDUpDQoNCnN5cy5zdGRvdXQud3JpdGUocmVzdWx0KQ0Kc3lzLnN0ZG91dC53cml0ZSgiXG4iKQ0Kc3lzLmV4aXQoY2hvaWNlcy5pbmRleChyZXN1bHQpICsgMSkNCg=="
+    )
+    if defined PYTHONSYST (
+        echo "!PYTHONSYST!" !PYOPTS! "%TEMP%\b64decode.py" "%choiceEx%.b64" "%choiceEx%.tmp" >> "%UNRENLOG%"
+        "!PYTHONSYST!" !PYOPTS! "%TEMP%\b64decode.py" "%choiceEx%.b64" "%choiceEx%.tmp" %DEBUGREDIR%
+    ) else (
+        echo "%PWRSHELL%" -NoProfile -Command "& { [IO.File]::WriteAllBytes('%choiceEx%.tmp', [Convert]::FromBase64String([IO.File]::ReadAllText('%choiceEx%.b64')))}" >> "%UNRENLOG%"
+        "%PWRSHELL%" -NoProfile -Command "& { [IO.File]::WriteAllBytes('%choiceEx%.tmp', [Convert]::FromBase64String([IO.File]::ReadAllText('%choiceEx%.b64')))}" %DEBUGREDIR%
+    )
+    echo move /y "%choiceEx%.tmp" "%choiceEx%" >> "%UNRENLOG%"
+    move /y "%choiceEx%.tmp" "%choiceEx%" %DEBUGREDIR%
+    echo del /f /q "%choiceEx%.b64" >> "%UNRENLOG%"
+    del /f /q "%choiceEx%.b64" %DEBUGREDIR%
+    set "alreadycreated=1"
+)
+
+echo "!PYTHONGAME!" !PYNOASSERT! "%choiceEx%" "%~1" "%~2" "%~3" "%~4" "%~5" >> "%UNRENLOG%"
+"!PYTHONGAME!" !PYNOASSERT! "%choiceEx%" "%~1" "%~2" "%~3" "%~4" "%~5"
+
+endlocal & set "ALREADYCREATED=%alreadycreated%" & exit /b %errorlevel%
+
+
+:: For debugging help
+:DisplayVars
+set "emsg=%~1"
+(
+    echo.
+    echo "%emsg%"
+    echo LNG            = %LNG%
+    echo POWERSHELL     = %PWRSHELL%
+    echo SCRIPTDIR      = !SCRIPTDIR!
+    echo WORKDIR        = !WORKDIR!
+    echo PYTHONHOME     = !PYTHONHOME!
+    echo PYTHONPATH     = !PYTHONPATH!
+    echo PYTHONSYST     = [!PYTHONSYST!]
+    echo PYTHONGAME     = !PYTHONGAME!
+    echo PYNOASSERT     = [%PYNOASSERT%]
+    echo PYTHONV2       = [!PYTHONV2!]
+    echo PYTHONV2OPTS   = [!PYTHONV2OPTS!]
+    echo PYTHONV3       = [!PYTHONV3!]
+    echo PYTHONV3OPTS   = [!PYTHONV3OPTS!]
+    echo PYTHONVERS     = [%PYTHONVERS%]
+    echo RPATOOL_NEW    = %RPATOOL_NEW%
+    echo UNRPYC_NEW     = %UNRPYC_NEW%
+    echo RENPYVERSION   = [%RENPYVERSION%]
+    echo OFFSET         = [%OFFSET%]
+    echo.
+) >> "%UNRENLOG%"
+exit /b
+
+
+:: Expand a b64-encoded and save it as a file
+:: Usage:
+::   call :pwsh_exp "Message to display while expanding" "path\to\file_to_expand"
+:pwsh_exp
+set "expmsg=%~1"
+set "f2expand=%~2"
+::set DEBUGLEVEL=1
+
+if %DEBUGLEVEL% GEQ 1 (
+    echo "expmsg=%expmsg%" >> "%UNRENLOG%"
+    echo "f2expand=%f2expand%" >> "%UNRENLOG%"
+    echo "PREVMSG=%PREVMSG%" >> "%UNRENLOG%"
+    echo "PREVMOD=%PREVMOD%" >> "%UNRENLOG%"
+)
+
+call :elog -n "%EMPTY%" "%expmsg%"
+if not exist "%f2expand%.b64" (
+    call :elog "%NOK%" "!FCREATE.%LNG%! %YEL%!f2expand!.b64%RES%"
+    goto :eof
+) else (
+    set "f2ps=!f2expand:'=''!"
+    if defined PYTHONSYST (
+        echo "!PYTHONSYST!" !PYOPTS! "%TEMP%\b64decode.py" "!f2expand!.b64" "!f2expand!.tmp" >> "%UNRENLOG%"
+        "!PYTHONSYST!" !PYOPTS! "%TEMP%\b64decode.py" "!f2expand!.b64" "!f2expand!.tmp" %DEBUGREDIR%
+    ) else (
+        echo "%PWRSHELL%" -NoProfile -Command "& { $src='!f2ps!.b64'; $dst='!f2ps!.tmp'; [IO.File]::WriteAllBytes($dst, [Convert]::FromBase64String([IO.File]::ReadAllText($src)))}" >> "%UNRENLOG%"
+        "%PWRSHELL%" -NoProfile -Command "& { $src='!f2ps!.b64'; $dst='!f2ps!.tmp'; [IO.File]::WriteAllBytes($dst, [Convert]::FromBase64String([IO.File]::ReadAllText($src)))}" %DEBUGREDIR%
+    )
+    echo del /f /q "!f2expand!.b64" >> "%UNRENLOG%"
+    del /f /q "!f2expand!.b64" %DEBUGREDIR%
+    if not exist "%f2expand%.tmp" (
+        call :elog "%NOK%" "!FCREATE.%LNG%! %YEL%!f2expand!.tmp%RES%"
+        goto :eof
+    ) else (
+        echo move /y "!f2expand!.tmp" "!f2expand!" >> "%UNRENLOG%"
+        move /y "!f2expand!.tmp" "!f2expand!" %DEBUGREDIR%
+    )
+)
+set "expmsg=" & set "f2expand=" & set "f2ps="
+::set DEBUGLEVEL=0
+exit /b
+
+
+:: Retrieves the system language via the registry
+:CheckLanguage
+setlocal enabledelayedexpansion
+set "LOCALE="
+for /f "tokens=1,2,3" %%A in ('%REGEXE% query "HKCU\Control Panel\International" /v LocaleName 2^>nul') do (
+    if /i "%%A" == "LocaleName" set "LOCALE=%%C"
+)
+
+:: Extract the first two characters of the language code (e.g., fr-FR -> fr)
+set "lng=!LOCALE:~0,2!"
+goto :_lng_normalize
+
+:: Language support test (pure batch case-insensitive substring check)
+:lngtest
+setlocal enabledelayedexpansion
+set "lng=!LNG!"
+:_lng_normalize
+:: Converts to lowercase
+set "lng=!lng:EN=en!"
+set "lng=!lng:FR=fr!"
+set "lng=!lng:ES=es!"
+set "lng=!lng:IT=it!"
+set "lng=!lng:DE=de!"
+set "lng=!lng:RU=ru!"
+set "lng=!lng:ZH=zh!"
+
+set "SUPPORTED= de es en fr it ru zh "
+for %%L in ("!lng!") do if "!SUPPORTED: %%~L =!" == "!SUPPORTED!" set "lng=en"
+
+:: To be able to take screenshots for F95zone
+if not "%~2" == "" (
+    set "_arg2=%~2"
+    set "_arg2=!_arg2:EN=en!"
+    set "_arg2=!_arg2:FR=fr!"
+    set "_arg2=!_arg2:ES=es!"
+    set "_arg2=!_arg2:IT=it!"
+    set "_arg2=!_arg2:DE=de!"
+    set "_arg2=!_arg2:RU=ru!"
+    set "_arg2=!_arg2:ZH=zh!"
+    for %%L in ("!_arg2!") do if not "!SUPPORTED: %%~L =!" == "!SUPPORTED!" set "lng=%%~L"
+)
+endlocal & set "LNG=%lng%" & set "LOCALE=%LOCALE%"
+exit /b
+
+
+:: We need PowerShell for later, make sure it exists
+:CheckPowershell
+setlocal enabledelayedexpansion
+
+set "pshell.en=Checking PowerShell Availability"
+set "pshell.fr=Vérification de la disponibilité de PowerShell"
+set "pshell.es=Comprobando la disponibilidad de PowerShell"
+set "pshell.it=Verifica della disponibilità di PowerShell"
+set "pshell.de=Überprüfung der Verfügbarkeit von PowerShell"
+set "pshell.ru=Проверка доступности PowerShell"
+set "pshell.zh=检查 PowerShell 是否可用"
+
+set "pwrshell=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+
+call :elog -n "%EMPTY%" "!pshell.%LNG%!..."
+
+if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" (
+    set "pwrshell=%ProgramFiles%\PowerShell\7\pwsh.exe"
+) else if not exist "%pwrshell%" (
+    for /f "delims=" %%A in ('%SystemRoot%\System32\where.exe pwsh.exe 2^>nul') do (
+        if not "%%A" == "" set "pwrshell=%%A"
+    )
+)
+
+if not exist "%pwrshell%" (
+    set "pshell1.en=Powershell is required"
+    set "pshell1.fr=Erreur Powershell est requis"
+    set "pshell1.es=Error Se requiere Powershell"
+    set "pshell1.it=Errore Powershell è richiesto"
+    set "pshell1.de=Fehler Powershell ist erforderlich"
+    set "pshell1.ru=Ошибка требуется PowerShell"
+    set "pshell1.zh=需要 PowerShell"
+
+    set "pshell2.en=This is included in Windows 7, 8 and 10. XP/Vista users can"
+    set "pshell2.fr=Ce programme est inclus dans Windows 7, 8 et 10. Les utilisateurs de XP/Vista peuvent"
+    set "pshell2.es=Esto está incluido en Windows 7, 8 y 10. Los usuarios de XP/Vista pueden"
+    set "pshell2.it=Questo programma è incluso in Windows 7, 8 e 10. Gli utenti di XP/Vista possono"
+    set "pshell2.de=Dieses Programm ist in Windows 7, 8 und 10 enthalten. XP/Vista-Benutzer können"
+    set "pshell2.ru=Это включено в Windows 7, 8 и 10. Пользователи XP/Vista могут"
+    set "pshell2.zh=Windows 7、8 和 10 包含此组件。XP/Vista 用户可以"
+
+    set "pshell3.en=download it here: %MAG%https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.fr=le télécharger ici : %MAG%https://learn.microsoft.com/fr-fr/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.es=descargarlo aquí: %MAG%https://learn.microsoft.com/es-es/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.it=scaricarlo qui: %MAG%https://learn.microsoft.com/it-it/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.de=es hier herunterladen: %MAG%https://learn.microsoft.com/de-de/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.ru=скачать его здесь: %MAG%https://learn.microsoft.com/ru-ru/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+    set "pshell3.zh=在此下载：%MAG%https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
+
+    call :elog "%NOK%"
+    call :elog .
+    call :elog "    !pshell1.%LNG%!. !UNACONT.%LNG%!"
+    call :elog "    !pshell2.%LNG%!"
+    call :elog "    !pshell3.%LNG%!"
+    call :elog .
+    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+    call :exitn 3
+) else (
+    call :elog "%OK%"
+)
+
+endlocal & set "PWRSHELL=%pwrshell%"
+exit /b
+
+
+:: Check if Python is available and what version it is
+:CheckPythonSystem
+setlocal enabledelayedexpansion
+(
+    set "pysystem1.en=Checking for Python installation on the system"
+    set "pysystem1.fr=Vérification de l'installation de Python sur le système"
+    set "pysystem1.es=Comprobando la instalación de Python en el sistema"
+    set "pysystem1.it=Controllo dell'installazione di Python sul sistema"
+    set "pysystem1.de=Überprüfung der Python-Installation auf dem System"
+    set "pysystem1.ru=Проверка установки Python на системе"
+    set "pysystem1.zh=检查系统是否安装 Python"
+    set "pysystem2.en=Python 2 and 3 are available on the system."
+    set "pysystem2.fr=Python 2 et 3 sont disponibles sur le système."
+    set "pysystem2.es=Python 2 y 3 están disponibles en el sistema."
+    set "pysystem2.it=Python 2 e 3 sono disponibili sul sistema."
+    set "pysystem2.de=Python 2 und 3 sind auf dem System verfügbar."
+    set "pysystem2.ru=Python 2 и 3 доступны на системе."
+    set "pysystem2.zh=系统上可用 Python 2 和 3。"
+    set "pysystem3.en=Only Python 2 is available on the system."
+    set "pysystem3.fr=Seul Python 2 est disponible sur le système."
+    set "pysystem3.es=Solo Python 2 disponible en el sistema."
+    set "pysystem3.it=Solo Python 2 è disponibile sul sistema."
+    set "pysystem3.de=Nur Python 2 ist auf dem System verfügbar."
+    set "pysystem3.ru=Только Python 2 доступен на системе."
+    set "pysystem3.zh=只有 Python 2 可用于系统。"
+    set "pysystem4.en=Only Python 3 is available on the system."
+    set "pysystem4.fr=Seul Python 3 est disponible sur le système."
+    set "pysystem4.es=Solo Python 3 disponible en el sistema."
+    set "pysystem4.it=Solo Python 3 è disponibile sul sistema."
+    set "pysystem4.de=Nur Python 3 ist auf dem System verfugbar."
+    set "pysystem4.ru=Только Python 3 доступен на системе."
+    set "pysystem4.zh=只有 Python 3 可用于系统。"
+    set "pysystem5.en=Python is not available on the system."
+    set "pysystem5.fr=Python n'est pas disponible sur le système."
+    set "pysystem5.es=Python no disponible en el sistema."
+    set "pysystem5.it=Python non disponibile sul sistema."
+    set "pysystem5.de=Python ist auf dem System nicht verfugbar."
+    set "pysystem5.ru=Python не доступен на системе."
+    set "pysystem5.zh=系统上不可用 Python。"
+    set "pythonv2="
+    set "pythonv3="
+)
+
+call :elog -n "%EMPTY%" "!pysystem1.%LNG%!..."
+
+:: Fast-path: check standard Windows Python install directories in-memory before spawning py.exe or where.exe
+if exist "%SystemDrive%\Python27\python.exe" (
+    set "pythonv2=%SystemDrive%\Python27\python.exe"
+    set "pythonv2opts=-E"
+)
+for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*" "%ProgramFiles%\Python3*") do (
+    if exist "%%~fD\python.exe" (
+        set "_pydir=%%~nxD"
+        set "_pymin=!_pydir:Python3=!"
+        for /f "tokens=1 delims=-_." %%V in ("!_pymin!") do set "_pymin=%%V"
+        set "_pynum="
+        if defined _pymin set /a "_pynum=!_pymin!" 2>nul
+        if defined _pynum if "!_pynum!" == "!_pymin!" if !_pynum! GEQ 9 (
+            set "pythonv3=%%~fD\python.exe"
+            set "pythonv3opts=-E"
+        )
+    )
+)
+
+set "_py_miss="
+if not defined pythonv2 set "_py_miss=1"
+if not defined pythonv3 set "_py_miss=1"
+if defined _py_miss if exist "%SystemRoot%\py.exe" (
+    for /f "tokens=1,2 delims=:" %%A in ('%SystemRoot%\py.exe --list 2^>nul') do (
+        if not "%%B" == "" (
+            for /f "tokens=1,2 delims=." %%M in ("%%B") do (
+                for /f "tokens=1 delims= -" %%V in ("%%N") do (
+                    if "%%M" == "2" (
+                        if "%%V" == "7" (
+                            if not defined pythonv2 (
+                                set "pythonv2=%SystemRoot%\py.exe"
+                                set "pythonv2opts=-V:%%M.%%V -E"
+                            )
+                        )
+                    ) else if "%%M" == "3" (
+                        set "_pynum="
+                        set /a "_pynum=%%V" 2>nul
+                        if defined _pynum if "!_pynum!" == "%%V" if !_pynum! GEQ 9 (
+                            if not defined pythonv3 (
+                                set "pythonv3=%SystemRoot%\py.exe"
+                                set "pythonv3opts=-V:%%M.%%V -E"
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+)
+
+set "PATH=%SystemDrive%\Python27;%PATH%"
+set "_py_miss="
+if not defined pythonv2 set "_py_miss=1"
+if not defined pythonv3 set "_py_miss=1"
+if defined _py_miss (
+    for /f "delims=" %%A in ('%SystemRoot%\System32\where.exe python.exe 2^>nul') do (
+        set "_pycand=%%A"
+        if defined _pycand (
+            if "!_pycand:WindowsApps=!" == "!_pycand!" (
+                if exist "%%A" (
+                    for /f "tokens=2 delims= " %%B in ('"%%A" -V 2^>^&1') do (
+                        for /f "tokens=1,2 delims=." %%M in ("%%B") do (
+                            if "%%M" == "2" (
+                                if not defined pythonv2 (
+                                    set "pythonv2=%%A"
+                                    set "pythonv2opts=-E"
+                                )
+                            ) else if "%%M" == "3" (
+                                set "_pynum="
+                                set /a "_pynum=%%N" 2>nul
+                                if defined _pynum if "!_pynum!" == "%%N" if !_pynum! GEQ 9 (
+                                    if not defined pythonv3 (
+                                        set "pythonv3=%%A"
+                                        set "pythonv3opts=-E"
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        )
+    )
+)
+if defined pythonv2 if defined pythonv3 (
+    call :elog "%OK%"
+    call :elog "%INFO% !pysystem2.%LNG%!"
+)
+if defined pythonv2 if not defined pythonv3 (
+    call :elog "%OK%"
+    call :elog "%INFO% !pysystem3.%LNG%!"
+)
+if not defined pythonv2 if defined pythonv3 (
+    call :elog "%OK%"
+    call :elog "%INFO% !pysystem4.%LNG%!"
+)
+if not defined pythonv2 if not defined pythonv3 (
+    call :elog "%SKIP%"
+    call :elog "%INFO% !pysystem5.%LNG%!"
+)
+
+endlocal & set "PYTHONV2=%pythonv2%" & set "PYTHONV3=%pythonv3%" & set "PYTHONV2OPTS=%pythonv2opts%" & set "PYTHONV3OPTS=%pythonv3opts%"
+exit /b
+
+
+:: Check for Python Game
+:CheckPythonGame
+setlocal enabledelayedexpansion
+set "_noexit=%~1"
+set "python1.en=Checking if Python Game is available"
+set "python1.fr=Vérification de la disponibilité de Python Jeu"
+set "python1.es=Comprobando la disponibilidad de Python Juego"
+set "python1.it=Controllo della disponibilità di Python Gioco"
+set "python1.de=Python-Spiel verfugen"
+set "python1.ru=Проверка доступности Python-игры"
+set "python1.zh=检查 Python 游戏是否可用"
+
+set "python2.en=Python version:"
+set "python2.fr=Version de Python :"
+set "python2.es=Versión de Python :"
+set "python2.it=Versione di Python :"
+set "python2.de=Python-Version :"
+set "python2.ru=Версия Python :"
+set "python2.zh=Python 版本："
+
+set "python3.en=Cannot locate python directory."
+set "python3.fr=Impossible de localiser le répertoire python."
+set "python3.es=No se puede localizar el directorio de Python."
+set "python3.it=Impossibile localizzare la directory di Python."
+set "python3.de=Python-Verzeichnis kann nicht gefunden werden."
+set "python3.ru=Не удалось найти каталог Python."
+set "python3.zh=找不到 python 目录。"
+
+call :elog -n "%EMPTY%" "!python1.%LNG%!..."
+
+set "pythonhome="
+set "pythonpath="
+set "pythongame="
+:: Doublecheck to avoid issues with Milfania games
+if exist "%WORKDIR%\lib\py3-windows-x86_64\pythonw.exe" if exist "%WORKDIR%\lib\py3-windows-x86_64\python.exe" (
+    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\py3-windows-x86_64"
+    ) else if exist "%WORKDIR%\lib\py3-windows-i686\python.exe" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\py3-windows-i686"
+    )
+) else if exist "%WORKDIR%\lib\py3-windows-i686\python.exe" (
+    <nul set /p=.
+    set "pythonhome=%WORKDIR%\lib\py3-windows-i686"
+)
+if not defined pythonhome if exist "%WORKDIR%\lib\py2-windows-x86_64\python.exe" (
+    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\py2-windows-x86_64"
+    ) else if exist "%WORKDIR%\lib\py2-windows-i686\python.exe" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\py2-windows-i686"
+    )
+) else if exist "%WORKDIR%\lib\py2-windows-i686\python.exe" (
+    <nul set /p=.
+    set "pythonhome=%WORKDIR%\lib\py2-windows-i686"
+)
+if not defined pythonhome if exist "%WORKDIR%\lib\windows-x86_64\python.exe" (
+    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\windows-x86_64"
+    ) else if exist "%WORKDIR%\lib\windows-i686\python.exe" (
+        <nul set /p=.
+        set "pythonhome=%WORKDIR%\lib\windows-i686"
+    )
+) else if exist "%WORKDIR%\lib\windows-i686\python.exe" (
+    <nul set /p=.
+    set "pythonhome=%WORKDIR%\lib\windows-i686"
+)
+set "rpatool_new=n"
+set "unrpyc_new=n"
+set "pythonvers="
+set "pythonmajor="
+set "pythonminor="
+set "pynoassert="
+if not defined pythonhome goto :pyend
+set "pythonpath=!pythonhome!"
+
+:: Set the pynoassert according to "!pythonhome!\Lib".
+if exist "!pythonhome!\Lib" (
+    set "pynoassert=-O"
+) else (
+    set "pynoassert="
+)
+set "pythongame=!pythonhome!\python.exe"
+
+for /f "tokens=2 delims= " %%a in ('"!pythongame!" -V 2^>^&1') do set pythonvers=%%a
+:: Extracting Major and Minor Versions
+for /f "tokens=1,2 delims=." %%b in ("!pythonvers!") do (
+    set pythonmajor=%%b
+    set pythonminor=%%c
+)
+if not defined pythonmajor goto :pyend
+
+:: Priority to Python 3.x if present
+if !pythonmajor! GEQ 3 if exist "%WORKDIR%\lib\python!pythonmajor!.!pythonminor!" (
+    <nul set /p=.
+    set "pythonpath=%WORKDIR%\lib\python!pythonmajor!.!pythonminor!"
+    set "rpatool_new=y"
+    set "unrpyc_new=y"
+    goto :pyend
+)
+
+:: Searching for the latest version of Python 2.x
+if exist "%WORKDIR%\lib\pythonlib!pythonmajor!.!pythonminor!" (
+    <nul set /p=.
+    set "pythonpath=%WORKDIR%\lib\pythonlib!pythonmajor!.!pythonminor!"
+) else if exist "%WORKDIR%\lib\python!pythonmajor!.!pythonminor!" (
+    <nul set /p=.
+    set "pythonpath=%WORKDIR%\lib\python!pythonmajor!.!pythonminor!"
+)
+
+:pyend
+if not exist "%pythonpath%" (
+    call :elog "%NOK%"
+    call :elog .
+    call :elog "    %RED%!python3.%LNG%!%RES%. !UNACONT.%LNG%!"
+    call :elog "    !wdir2.%LNG%!"
+    call :elog .
+    if /i "!_noexit!" == "--noexit" endlocal & exit /b 1
+    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+    call :exitn 3
+) else (
+    set "pythonpath=!pythonhome!;!pythonpath!;!pythonpath!\site-packages"
+    call :elog "%OK%" "!python2.%LNG%! %YEL%%PYTHONVERS%%RES%"
+)
+endlocal & set "PYTHONHOME=%pythonhome%" & set "PYTHONPATH=%pythonpath%" & set "PYTHONGAME=%pythongame%" & set "RPATOOL_NEW=%rpatool_new%" & set "UNRPYC_NEW=%unrpyc_new%" & set "PYTHONVERS=%pythonvers%" & set "PYTHONMAJOR=%pythonmajor%" & set "PYTHONMINOR=%pythonminor%" & set "PYNOASSERT=%pynoassert%"
+exit /b 0
+
+
+:: Check for Ren'Py version
+:CheckRenpyVersion
+setlocal enabledelayedexpansion
+set "_noexit=%~1"
+set "renpyvers1.en=Ren'Py version found:"
+set "renpyvers1.fr=Version Ren'Py trouvée :"
+set "renpyvers1.es=Versión de Ren'Py encontrada:"
+set "renpyvers1.it=Versione Ren'Py rilevata:"
+set "renpyvers1.de=Ren'Py-Version gefunden:"
+set "renpyvers1.ru=Найдена версия Ren'Py:"
+set "renpyvers1.zh=检测到的 Ren'Py 版本 :"
+
+set "renpyvers2.en=Checking Ren'Py version"
+set "renpyvers2.fr=Vérification de la version de Ren'Py"
+set "renpyvers2.es=Comprobando la versión de Ren'Py"
+set "renpyvers2.it=Controllo della versione di Ren'Py"
+set "renpyvers2.de=Überprüfung der Ren'Py-Version"
+set "renpyvers2.ru=Проверка версии Ren'Py"
+set "renpyvers2.zh=检查 Ren'Py 版本"
+
+set "renpyvers3.en=Unable to detect Ren'Py version,"
+set "renpyvers3.fr=Impossible de détecter la version de Ren'Py,"
+set "renpyvers3.es=No se puede detectar la versión de Ren'Py,"
+set "renpyvers3.it=Impossibile rilevare la versione di Ren'Py,"
+set "renpyvers3.de=Unmöglich, die Ren'Py-Version zu erkennen, bitte sicherstellen,"
+set "renpyvers3.ru=Не удалось обнаружить версию Ren'Py, пожалуйста,"
+set "renpyvers3.zh=无法检测 Ren'Py 版本，"
+
+set "renpyvers4.en=please ensure the game is compatible with UnRen."
+set "renpyvers4.fr=es-tu sûr que le jeu est compatible avec UnRen ?"
+set "renpyvers4.es=asegúrese de que el juego sea compatible con UnRen."
+set "renpyvers4.it=assicurati che il gioco sia compatibile con UnRen."
+set "renpyvers4.de=dass das Spiel mit UnRen kompatibel ist."
+set "renpyvers4.ru=убедитесь, что игра совместима с UnRen."
+set "renpyvers4.zh=请确保游戏与 UnRen 兼容。"
+
+setlocal disabledelayedexpansion
+for /f "delims=" %%A in ("%WORKDIR%") do (
+    endlocal
+    cd /d "%%A"
+)
+
+set "renpyversion="
+if exist "%WORKDIR%\game\script_version.txt" (
+    for /f "usebackq tokens=1 delims=(,. " %%A in ("%WORKDIR%\game\script_version.txt") do (
+        if "%%A" == "6" set "renpyversion=6"
+        if "%%A" == "7" set "renpyversion=7"
+        if "%%A" == "8" set "renpyversion=8"
+    )
+)
+if not defined renpyversion if exist "%WORKDIR%\renpy\vc_version.py" (
+    for /f "usebackq tokens=1,2 delims== " %%A in ("%WORKDIR%\renpy\vc_version.py") do (
+        if "%%A" == "version" (
+            set "_rv=%%~B"
+            set "_rv=!_rv:'=!"
+            set "_rv=!_rv:u=!"
+            for %%M in ("!_rv:~0,1!") do (
+                if "%%~M" == "6" set "renpyversion=6"
+                if "%%~M" == "7" set "renpyversion=7"
+                if "%%~M" == "8" set "renpyversion=8"
+            )
+        )
+    )
+)
+if not defined renpyversion if exist "%WORKDIR%\renpy\version.py" (
+    for /f "usebackq tokens=1,2 delims== " %%A in ("%WORKDIR%\renpy\version.py") do (
+        if "%%A" == "version" (
+            set "_rv=%%~B"
+            set "_rv=!_rv:'=!"
+            set "_rv=!_rv:u=!"
+            for %%M in ("!_rv:~0,1!") do (
+                if "%%~M" == "6" set "renpyversion=6"
+                if "%%~M" == "7" set "renpyversion=7"
+                if "%%~M" == "8" set "renpyversion=8"
+            )
+        )
+    )
+)
+if defined renpyversion (
+    call :elog -n "%EMPTY%" "!renpyvers2.%LNG%!..."
+    call :elog "%OK%" "!renpyvers1.%LNG%! %YEL%!renpyversion!%RES%"
+    goto :_renpy_ver_done
+)
+set "detect_renpy_version=%WORKDIR%\detect_renpy_version.py"
+>"%detect_renpy_version%.b64" (
+    <nul set /p="IyEvdXNyL2Jpbi9lbnYgcHl0aG9uDQojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQ0KaW1wb3J0IG9zDQppbXBvcnQgc3lzDQppbXBvcnQgcmUNCg0KIyAtLS0gMS4gU3RhbmRhcmQgbWV0aG9kOiBpbXBvcnQgcmVucHkgLS0tDQp0cnk6DQogICAgaW1wb3J0IHJlbnB5DQogICAgcHJpbnQocmVucHkudmVyc2lvbl90dXBsZVswXSkNCiAgICBzeXMuZXhpdCgwKQ0KZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICBwYXNzICAjIGZhbGxiYWNrIGJlbG93DQoNCmRlZiBkZXRlY3RfZnJvbV9zY3JpcHRfdmVyc2lvbihnYW1lX2Rpcik6DQogICAgIyAxKSBSZW4nUHkgNy84IDogc2NyaXB0X3ZlcnNpb24udHh0DQogICAgcGF0aCA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgInNjcmlwdF92ZXJzaW9uLnR4dCIpDQogICAgaWYgb3MucGF0aC5pc2ZpbGUocGF0aCk6DQogICAgICAgIHRyeToNCiAgICAgICAgICAgIHdpdGggb3BlbihwYXRoLCAiciIpIGFzIGY6DQogICAgICAgICAgICAgICAgY29udGVudCA9IGYucmVhZCgpLnN0cmlwKCkNCg0KICAgICAgICAgICAgIyBUdXBsZSBmb3JtYXQgOiAoOCwgMSwgMCkNCiAgICAgICAgICAgIG0gPSByZS5zZWFyY2gocidcKFxzKihcZCspXHMqLCcsIGNvbnRlbnQpDQogICAgICAgICAgICBpZiBtOg0KICAgICAgICAgICAgICAgIHJldHVybiBpbnQobS5ncm91cCgxKSkNCg0KICAgICAgICAgICAgIyBTaW1wbGUgZm9ybWF0IDogOC4xLjAgb3UgOA0KICAgICAgICAgICAgbSA9IHJlLm1hdGNoKHInXHMqKFxkKyknLCBjb250ZW50KQ0KICAgICAgICAgICAgaWYgbToNCiAgICAgICAgICAgICAgICByZXR1cm4gaW50KG0uZ3JvdXAoMSkpDQoNCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICAgICAgICAgIHBhc3MNCg0KICAgICMgMikgUmVuJ1B5IDYgOiByZW5weS92ZXJzaW9uLnB5DQogICAgdmVyc2lvbl9weSA9IG9zLnBhdGguam9pbihvcy5wYXRoLmRpcm5hbWUoZ2FtZV9kaXIpLCAicmVucHkiLCAidmVyc2lvbi5weSIpDQogICAgaWYgb3MucGF0aC5pc2ZpbGUodmVyc2lvbl9weSk6DQogICAgICAgIHRyeToNCiAgICAgICAgICAgIHdpdGggb3Blbih2ZXJzaW9uX3B5LCAiciIpIGFzIGY6DQogICAgICAgICAgICAgICAgY29udGVudCA9IGYucmVhZCgpDQoNCiAgICAgICAgICAgICMgdmVyc2lvbiA9ICI2Ljk5LjE0Ig0KICAgICAgICAgICAgbSA9IHJlLnNlYXJjaChyJ3ZlcnNpb25ccyo9XHMqIihcZCspJywgY29udGVudCkNCiAgICAgICAgICAgIGlmIG06DQogICAgICAgICAgICAgICAgcmV0dXJuIGludChtLmdyb3VwKDEpKQ0KDQogICAgICAgIGV4Y2VwdCBFeGNlcHRpb246DQogICAgICAgICAgICBwYXNzDQoNCiAgICByZXR1cm4gTm9uZQ0KDQoNCmRlZiBkZXRlY3RfZnJvbV9ycHljKGdhbWVfZGlyKToNCiAgICAiIiINCiAgICBSZWFkcyB0aGUgbWFnaWMgbnVtYmVyIG9mIC5ycHljIC8gLnJweW1jIGZpbGVzLg0KICAgIFJlbidQeSA2OiBtYWdpYyDigJxSRU5QWSBSUEMx4oCdICAtPiBtYWpvciA2IChhbmQgc29tZSBlYXJseSA3KQ0KICAgIFJlbidQeSA3OiBtYWdpYyDigJxSRU5QWSBSUEMy4oCdICAtPiBtYWpvciA3DQogICAgUmVuJ1B5IDg6IG1hZ2ljIOKAnFJFTlBZIFJQQzLigJ0gIHdpdGggUHl0aG9uIDMgKGNhbm5vdCBiZSBlYXNpbHkgZGlzdGluZ3Vpc2hlZA0KICAgICAgICAgICAgICAgIGZyb20gNyB1c2luZyBtYWdpYyBhbG9uZSwgb3RoZXIgbWV0aG9kcyBhcmUgdXNlZCB0byBjb21wbGV0ZSB0aGUgcHJvY2VzcykNCiAgICBOb3RlOiBzb21lIGVhcmx5IFJlbidQeSA3IG1heSBzdGlsbCB1c2Ug4oCcUkVOUFkgUlBDMeKAnSBtYWdpYywgYnV0IHRoZXkgYXJlIHJhcmUgYW5kIHdlIHByaW9yaXRpemUgdGhlIG1vcmUgY29tbW9uIGNhc2UuDQogICAgIiIiDQogICAgbWFnaWNfbWFwID0gew0KICAgICAgICBiIlJFTlBZIFJQQzEiOiA2LA0KICAgICAgICBiIlJFTlBZIFJQQzIiOiA3LCAgIyBjYW4gYWxzbyBiZSA4DQogICAgfQ0KICAgIGZvciByb290LCBkaXJzLCBmaWxlcyBpbiBvcy53YWxrKGdhbWVfZGlyKToNCiAgICAgICAgZm9yIGZuYW1lIGluIGZpbGVzOg0KICAgICAgICAgICAgaWYgZm5hbWUuZW5kc3dpdGgoIi5ycHljIikgb3IgZm5hbWUuZW5kc3dpdGgoIi5ycHltYyIpOg0KICAgICAgICAgICAgICAgIGZwYXRoID0gb3MucGF0aC5qb2luKHJvb3QsIGZuYW1lKQ0KICAgICAgICAgICAgICAgIHRyeToNCiAgICAgICAgICAgICAgICAgICAgd2l0aCBvcGVuKGZwYXRoLCAicmIiKSBhcyBmOg0KICAgICAgICAgICAgICAgICAgICAgICAgaGVhZGVyID0gZi5yZWFkKDEwKQ0KICAgICAgICAgICAgICAgICAgICBmb3IgbWFnaWMsIG1ham9yIGluIG1hZ2ljX21hcC5pdGVtcygpOg0KICAgICAgICAgICAgICAgICAgICAgICAgaWYgaGVhZGVyLnN0YXJ0c3dpdGgobWFnaWMpOg0KICAgICAgICAgICAgICAgICAgICAgICAgICAgIHJldHVybiBtYWpvcg0KICAgICAgICAgICAgICAgIGV4Y2VwdCBFeGNlcHRpb246DQogICAgICAgICAgICAgICAgICAgIGNvbnRpbnVlDQogICAgcmV0dXJuIE5vbmUNCg0KDQpkZWYgZGV0ZWN0X2Zyb21fZXhlY3V0YWJsZShnYW1lX2Rpcik6DQogICAgIiIiDQogICAgTG9vayBmb3IgdmVyc2lvbiBjbHVlcyBpbiB0aGUgZXhlY3V0YWJsZXMvbGlicyBwcmVzZW50DQogICAgaW4gdGhlIGdhbWUgZm9sZGVyIChzdHJpbmdzIOKAnDcu4oCdIG9yIOKAnDgu4oCdIGNsb3NlIHRvIOKAnFJlbidQeeKAnSkuDQogICAgIiIiDQogICAgYmFzZSA9IG9zLnBhdGguZGlybmFtZShnYW1lX2RpcikgICMgcGFyZW50IGZvbGRlciBvZiB0aGUgZ2FtZS8gZm9sZGVyDQogICAgc2VhcmNoX2RpcnMgPSBbYmFzZSwgZ2FtZV9kaXJdDQogICAgcGF0dGVybnMgPSBbDQogICAgICAgIChyZS5jb21waWxlKHIiUmVuLj9QeVxzKyhcZClcLlxkIiksIE5vbmUpLA0KICAgICAgICAocmUuY29tcGlsZShyInJlbnB5W19cLV0oXGQpXC5cZCIsIHJlLklHTk9SRUNBU0UpLCBOb25lKSwNCiAgICBdDQogICAgZm9yIHNkaXIgaW4gc2VhcmNoX2RpcnM6DQogICAgICAgIGZvciBmbmFtZSBpbiBvcy5saXN0ZGlyKHNkaXIpOg0KICAgICAgICAgICAgZnBhdGggPSBvcy5wYXRoLmpvaW4oc2RpciwgZm5hbWUpDQogICAgICAgICAgICBpZiBub3Qgb3MucGF0aC5pc2ZpbGUoZnBhdGgpOg0KICAgICAgICAgICAgICAgIGNvbnRpbnVlDQogICAgICAgICAgICAjIE9ubHkgc21hbGwgdGV4dCBvciBsb2cgZmlsZXMgYXJlIHJlYWQuDQogICAgICAgICAgICBpZiBmbmFtZS5lbmRzd2l0aCgoIi50eHQiLCAiLmxvZyIsICIuaW5pIiwgIi5jZmciLCAiLmpzb24iKSk6DQogICAgICAgICAgICAgICAgdHJ5Og0KICAgICAgICAgICAgICAgICAgICB3aXRoIG9wZW4oZnBhdGgsICJyIikgYXMgZjoNCiAgICAgICAgICAgICAgICAgICAgICAgIGNvbnRlbnQgPSBmLnJlYWQoNDA5NikNCiAgICAgICAgICAgICAgICAgICAgZm9yIHBhdCwgZmxhZ3MgaW4gcGF0dGVybnM6DQogICAgICAgICAgICAgICAgICAgICAgICBtID0gcGF0LnNlYXJjaChjb250ZW50KQ0KICAgICAgICAgICAgICAgICAgICAgICAgaWYgbToNCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBtYWpvciA9IGludChtLmdyb3VwKDEpKQ0KICAgICAgICAgICAgICAgICAgICAgICAgICAgIGlmIG1ham9yIGluICg2LCA3LCA4KToNCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgcmV0dXJuIG1ham9yDQogICAgICAgICAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICAgICAgICAgICAgICAgICAgcGFzcw0KICAgIHJldHVybiBOb25lDQoNCg0KZGVmIGRldGVjdF9mcm9tX2FyY2hpdmUoZ2FtZV9kaXIpOg0KICAgICIiIg0KICAgIEluc3BlY3QgdGhlIC5ycGEgYXJjaGl2ZXMgdG8gZGV0ZWN0IHRoZSB2ZXJzaW9uLg0KICAgIFJQQS0xLjAgLT4gUmVuJ1B5IDYgZWFybHkNCiAgICBSUEEtMi4wIC0+IFJlbidQeSA2DQogICAgUlBBLTMuMCAtPiBSZW4nUHkgNi83DQogICAgUlBBTjMuMCAtPiBSZW4nUHkgOCAobmV3IG5ldXRyb24gYXJjaGl2ZSkNCiAgICBaaVgtMTJBIC0+IFJlbidQeSA4IChuZXcgbmV1dHJvbiBhcmNoaXZlKQ0KICAgIFppWC0xMkIgLT4gUmVuJ1B5IDggKG5ldyBuZXV0cm9uIGFyY2hpdmUpDQogICAgIiIiDQogICAgcnBhX21ham9yX21hcCA9IHsNCiAgICAgICAgYiJSUEEtMS4wIjogNiwNCiAgICAgICAgYiJSUEEtMi4wIjogNiwNCiAgICAgICAgYiJSUEEtMy4wIjogNywgICAjIE1heWJlIDYgYXMgd2VsbCwgYnV0IHdlJ2xsIHJlZmluZSBpdCBsYXRlci4NCiAgICAgICAgYiJSUEFOMy4wIjogOCwNCiAgICAgICAgYiJaaVgtMTJBIjogOCwNCiAgICAgICAgYiJaaVgtMTJCIjogOCwNCiAgICB9DQogICAgZm91bmQgPSBOb25lDQogICAgZm9yIGZuYW1lIGluIG9zLmxpc3RkaXIoZ2FtZV9kaXIpOg0KICAgICAgICBpZiBub3QgZm5hbWUuZW5kc3dpdGgoIi5ycGEiKToNCiAgICAgICAgICAgIGNvbnRpbnVlDQogICAgICAgIGZwYXRoID0gb3MucGF0aC5qb2luKGdhbWVfZGlyLCBmbmFtZSkNCiAgICAgICAgdHJ5Og0KICAgICAgICAgICAgd2l0aCBvcGVuKGZwYXRoLCAicmIiKSBhcyBmOg0KICAgICAgICAgICAgICAgIGhlYWRlciA9IGYucmVhZCg4KQ0KICAgICAgICAgICAgZm9yIG1hZ2ljLCBtYWpvciBpbiBycGFfbWFqb3JfbWFwLml0ZW1zKCk6DQogICAgICAgICAgICAgICAgaWYgaGVhZGVyLnN0YXJ0c3dpdGgobWFnaWMpOg0KICAgICAgICAgICAgICAgICAgICAjIFdlIGtlZXAgdGhlIGhpZ2hlc3QgbWFqb3IgZm91bmQuDQogICAgICAgICAgICAgICAgICAgIGlmIGZvdW5kIGlzIE5vbmUgb3IgbWFqb3IgPiBmb3VuZDoNCiAgICAgICAgICAgICAgICAgICAgICAgIGZvdW5kID0gbWFqb3INCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICAgICAgICAgIHBhc3MNCiAgICByZXR1cm4gZm91bmQNCg0KDQpkZWYgZGV0ZWN0X3JlbnB5X21ham9yKGdhbWVfcGF0aCk6DQogICAgIiIiDQogICAgRGV0ZWN0cyB0aGUgbWFqb3IgUmVuJ1B5IHZlcnNpb24gKDYsIDcsIG9yIDgpIGZyb20gdGhlIGdhbWUgcGF0aC4NCiAgICBnYW1lX3BhdGggY2FuIGJlIHRoZSBnYW1lJ3Mgcm9vdCBmb2xkZXIgb3IgdGhlIOKAnGdhbWUv4oCdIHN1YmZvbGRlci4NCiAgICAiIiINCiAgICAjIE5vcm1hbGl6ZTogd2Ugd2FudCB0aGUg4oCcZ2FtZS/igJ0gZm9sZGVyDQogICAgaWYgb3MucGF0aC5iYXNlbmFtZShnYW1lX3BhdGgpID09ICJnYW1lIjoNCiAgICAgICAgZ2FtZV9kaXIgPSBnYW1lX3BhdGgNCiAgICBlbHNlOg0KICAgICAgICBjYW5kaWRhdGUgPSBvcy5wYXRoLmpvaW4oZ2FtZV9wYXRoLCAiZ2FtZSIpDQogICAgICAgIGlmIG9zLnBhdGguaXNkaXIoY2FuZGlkYXRlKToNCiAgICAgICAgICAgIGdhbWVfZGlyID0gY2FuZGlkYXRlDQogICAgICAgIGVsc2U6DQogICAgICAgICAgICBnYW1lX2RpciA9IGdhbWVfcGF0aCAgIyB3ZSB0cnkgZGlyZWN0bHkNCg0KICAgIGlmIG5vdCBvcy5wYXRoLmlzZGlyKGdhbWVfZGlyKToNCiAgICAgICAgc3lzLnN0ZGVyci53cml0ZSgiRVJST1I6IGRpcmVjdG9yeSBub3QgZm91bmQ6IHt9XG4iLmZvcm1hdChnYW1lX2RpcikpDQogICAgICAgIHN5cy5leGl0KDEpDQoNCiAgICAjIDEuIHNjcmlwdF92ZXJzaW9uLnR4dCAocHJpb3JpdHkgYnV0IG9wdGlvbmFsKQ0KICAgIG1ham9yID0gZGV0ZWN0X2Zyb21fc2NyaXB0X3ZlcnNpb24oZ2FtZV9kaXIpDQogICAgaWYgbWFq"
+    <nul set /p="b3IgaXMgbm90IE5vbmU6DQogICAgICAgIHJldHVybiBtYWpvcg0KDQogICAgIyAyLiBBcmNoaXZlcyAucnBhIChSZWxpYWJsZSBzaWduYXR1cmVzIGZvciBSZW4nUHkgOCkNCiAgICBtYWpvciA9IGRldGVjdF9mcm9tX2FyY2hpdmUoZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgICMgUlBBLTMuMCBjYW4gYmUgNiBvciA3OyB3ZSByZWZpbmUgaXQgd2l0aCB0aGUgLnJweWMgZmlsZXMuDQogICAgICAgIGlmIG1ham9yID09IDc6DQogICAgICAgICAgICBycHljX21ham9yID0gZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2RpcikNCiAgICAgICAgICAgIGlmIHJweWNfbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgICAgICAgICAgcmV0dXJuIHJweWNfbWFqb3INCiAgICAgICAgcmV0dXJuIG1ham9yDQoNCiAgICAjIDMuIC5ycHljIGZpbGVzICh2ZXJ5IHJlbGlhYmxlIGZvciBSZW4nUHkgNiBhbmQgNywgYnV0IGRvIG5vdCBkaXN0aW5ndWlzaCBiZXR3ZWVuIDcgYW5kIDgpOg0KICAgIG1ham9yID0gZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2RpcikNCiAgICBpZiBtYWpvciBpcyBub3QgTm9uZToNCiAgICAgICAgcmV0dXJuIG1ham9yDQoNCiAgICAjIDQuIFRleHQgZmlsZXMgaW4gdGhlIHJvb3QgZm9sZGVyIChtYXkgY29udGFpbiB2ZXJzaW9uIGluZm8sIGVzcGVjaWFsbHkgZm9yIFJlbidQeSA4KToNCiAgICBtYWpvciA9IGRldGVjdF9mcm9tX2V4ZWN1dGFibGUoZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgIHJldHVybiBtYWpvcg0KDQogICAgcmV0dXJuIE5vbmUNCg0KDQpkZWYgbWFpbigpOg0KICAgIGlmIGxlbihzeXMuYXJndikgPCAyOg0KICAgICAgICBzeXMuc3RkZXJyLndyaXRlKCJVc2FnZToge30gPGdhbWVfcGF0aD5cbiIuZm9ybWF0KHN5cy5hcmd2WzBdKSkNCiAgICAgICAgc3lzLmV4aXQoMSkNCg0KICAgIGdhbWVfcGF0aCA9IHN5cy5hcmd2WzFdDQoNCiAgICBtYWpvciA9IGRldGVjdF9yZW5weV9tYWpvcihnYW1lX3BhdGgpDQoNCiAgICBpZiBtYWpvciBpcyBOb25lOg0KICAgICAgICBzeXMuc3RkZXJyLndyaXRlKCJFUlJPUjogaW1wb3NzaWJsZSB0byBkZXRlY3QgUmVuJ1B5IHZlcnNpb24gaW4gOiB7fVxuIi5mb3JtYXQoZ2FtZV9wYXRoKSkNCiAgICAgICAgc3lzLmV4aXQoMSkNCg0KICAgIGlmIG1ham9yIG5vdCBpbiAoNiwgNywgOCk6DQogICAgICAgIHN5cy5zdGRlcnIud3JpdGUoIkVSUk9SOiB1bmV4cGVjdGVkIFJlbidQeSB2ZXJzaW9uIGRldGVjdGVkIDoge31cbiIuZm9ybWF0KG1ham9yKSkNCiAgICAgICAgc3lzLmV4aXQoMSkNCg0KICAgIHByaW50KG1ham9yKQ0KDQoNCmlmIF9fbmFtZV9fID09ICJfX21haW5fXyI6DQogICAgbWFpbigpDQo="
+)
+
+call :pwsh_exp "!renpyvers2.%LNG%!..." "%detect_renpy_version%"
+if not exist "%detect_renpy_version%" (
+    call :elog "%NOK%"
+    call :elog .
+    call :elog "!FCREATE.%LNG%! %YEL%%detect_renpy_version%%RES%. !UNACONT.%LNG%!"
+    call :elog .
+    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+    call :exitn 3
+) else (
+    echo "!PYTHONGAME!" !PYNOASSERT! "%detect_renpy_version%" "%WORKDIR%" >> "%UNRENLOG%"
+    "!PYTHONGAME!" !PYNOASSERT! "%detect_renpy_version%" "%WORKDIR%" > "%TEMP%\renpy_version.tmp" 2>> "%UNRENLOG%"
+    if !errorlevel! EQU 0 set /p renpyversion=<"%TEMP%\renpy_version.tmp"
+    del /f /q "%TEMP%\renpy_version.tmp" 2>nul
+    if not defined RENPYVERSION (
+        call :elog "%NOK%"
+        call :elog .
+        call :elog "    !renpyvers3.%LNG%!"
+        call :elog "    !renpyvers4.%LNG%!. !UNACONT.%LNG%!"
+        call :elog .
+        if /i "!_noexit!" == "--noexit" (
+            del /f /q "%detect_renpy_version%" %DEBUGREDIR%
+            endlocal & exit /b 1
+        )
+        pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+
+        call :exitn 3
+    ) else (
+        call :elog "%OK%" "!renpyvers1.%LNG%! %YEL%!renpyversion!%RES%"
+    )
+)
+echo del /f /q "%detect_renpy_version%" >> "%UNRENLOG%"
+del /f /q "%detect_renpy_version%" %DEBUGREDIR%
+
+:_renpy_ver_done
+set "renpyvers5.en=You have launched %SCRIPTNAME% but Ren'Py %renpyversion% is found. Please use UnRen-legacy.bat instead."
+set "renpyvers5.fr=Vous avez lancé %SCRIPTNAME% mais Ren'Py %renpyversion% a été trouvé. Veuillez utiliser UnRen-legacy.bat à la place."
+set "renpyvers5.es=Ha iniciado %SCRIPTNAME% pero se ha encontrado Ren'Py %renpyversion%. Utilice UnRen-legacy.bat en su lugar."
+set "renpyvers5.it=Hai avviato %SCRIPTNAME% ma è stato trovato Ren'Py %renpyversion%. Usa invece UnRen-legacy.bat."
+set "renpyvers5.de=Sie haben %SCRIPTNAME% gestartet, aber Ren'Py %renpyversion% wurde gefunden. Bitte verwenden Sie stattdessen UnRen-legacy.bat."
+set "renpyvers5.ru=Вы запустили %SCRIPTNAME%, но найден Ren'Py %renpyversion%. Пожалуйста, используйте UnRen-legacy.bat вместо этого."
+set "renpyvers5.zh=您已启动 %SCRIPTNAME% 但检测到 Ren'Py %renpyversion%。请改用 UnRen-legacy.bat。"
+
+set "renpyvers6.en=You have launched %SCRIPTNAME% but Ren'Py %renpyversion% is found. Please use UnRen-current.bat instead."
+set "renpyvers6.fr=Vous avez lancé %SCRIPTNAME% mais Ren'Py %renpyversion% a été trouvé. Veuillez utiliser UnRen-current.bat à la place."
+set "renpyvers6.es=Ha iniciado %SCRIPTNAME% pero se ha encontrado Ren'Py %renpyversion%. Utilice UnRen-current.bat en su lugar."
+set "renpyvers6.it=Hai avviato %SCRIPTNAME% ma è stato trovato Ren'Py %renpyversion%. Usa invece UnRen-current.bat."
+set "renpyvers6.de=Sie haben %SCRIPTNAME% gestartet, aber Ren'Py %renpyversion% wurde gefunden. Bitte verwenden Sie stattdessen UnRen-current.bat."
+set "renpyvers6.ru=Вы запустили %SCRIPTNAME%, но найден Ren'Py %renpyversion%. Пожалуйста, используйте UnRen-current.bat вместо этого."
+set "renpyvers6.zh=您已启动 %SCRIPTNAME% 但检测到 Ren'Py %renpyversion%。请改用 UnRen-current.bat。"
+endlocal & set "RENPYVERSION=%renpyversion%"
+exit /b 0
+
+
+:: elog  —  Enhanced echo with optional no-newline mode
+:elog
+setlocal EnableDelayedExpansion
+if %DEBUGLEVEL% GEQ 1 (
+    set "arg2=%~2"
+    set "arg2=!arg2:(=^(!"
+    set "arg2=!arg2:)=^)!"
+    echo arg2=!arg2! >> "%UNRENLOG%"
+)
+if "%~1" == "-n" (
+    <nul set /p="[2K[1000D%~2 %~3"
+    endlocal & set "PREVMOD=%~2" & set "PREVMSG=%~3"
+    exit /b
+)
+
+set "msg=%~1"
+set "msg2=%~2"
+
+:: Calculation of cleanmsg (without ANSI codes)
+if defined PREVMOD (
+    if defined msg2 (
+        set "cleanmsg=%~1 %PREVMSG% %~2"
+    ) else (
+        set "cleanmsg=%~1 %PREVMSG%"
+    )
+) else (
+    if defined msg2 (
+        set "cleanmsg=%~1 %~2"
+    ) else (
+        set "cleanmsg=%~1"
+    )
+)
+
+:: Strip ANSI codes from cleanmsg without `call set`
+for %%E in ("!RES:~0,1!") do (
+    set "cleanmsg=!cleanmsg:%%~E[90m=!"
+    set "cleanmsg=!cleanmsg:%%~E[91m=!"
+    set "cleanmsg=!cleanmsg:%%~E[38;5;208m=!"
+    set "cleanmsg=!cleanmsg:%%~E[92m=!"
+    set "cleanmsg=!cleanmsg:%%~E[93m=!"
+    set "cleanmsg=!cleanmsg:%%~E[95m=!"
+    set "cleanmsg=!cleanmsg:%%~E[96m=!"
+    set "cleanmsg=!cleanmsg:%%~E[0m=!"
+)
+
+:: Console display
+if "!msg!" == "." (
+    if defined PREVMOD (
+        <nul set /p="[2K[1000D!PREVMSG!"
+        echo.
+        if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
+    ) else (
+        echo.
+        if exist "%UNRENLOG%" >> "%UNRENLOG%" echo.
+    )
+    endlocal & set "PREVMOD=" & set "PREVMSG="
+    exit /b
+)
+
+if defined PREVMOD (
+    if defined msg2 (
+        <nul set /p="[2K[1000D!msg! !PREVMSG! !msg2!"
+    ) else (
+        <nul set /p="[2K[1000D!msg! !PREVMSG!"
+    )
+    echo.
+    if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
+    endlocal & set "PREVMOD=" & set "PREVMSG="
+    exit /b
+)
+
+if defined msg2 (
+    echo !msg! !msg2!
+) else (
+    echo !msg!
+)
+if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
+endlocal & set "PREVMOD=" & set "PREVMSG="
+exit /b
+
+
+:: Auto centering message (binary-search length, zero goto, zero call)
+:center
+setlocal EnableDelayedExpansion
+set "msg=%~1"
+set "cleanmsg=!msg!"
+for %%E in ("!RES:~0,1!") do (
+    set "cleanmsg=!cleanmsg:%%~E[90m=!"
+    set "cleanmsg=!cleanmsg:%%~E[91m=!"
+    set "cleanmsg=!cleanmsg:%%~E[38;5;208m=!"
+    set "cleanmsg=!cleanmsg:%%~E[92m=!"
+    set "cleanmsg=!cleanmsg:%%~E[93m=!"
+    set "cleanmsg=!cleanmsg:%%~E[95m=!"
+    set "cleanmsg=!cleanmsg:%%~E[96m=!"
+    set "cleanmsg=!cleanmsg:%%~E[0m=!"
+)
+set "s=!cleanmsg!"
+set "len=0"
+if defined s (
+    for %%P in (128 64 32 16 8 4 2 1) do (
+        if not "!s:~%%P,1!" == "" (
+            set /a "len+=%%P"
+            set "s=!s:~%%P!"
+        )
+    )
+    set /a "len+=1"
+)
+set /a "pad=(%NEW_COLS% - len) / 2"
+if !pad! LSS 0 set "pad=0"
+set "spaces=                                                                                                              "
+for %%N in (!pad!) do echo(!spaces:~0,%%N!!msg!
+endlocal
+exit /b
+
+
+:: Call :exitn for cleanup only or goto :exitn for ending script
+:exitn
+set "val=%~1"
+
+if exist "%TEMP%\b64decode.py" (
+    echo del /f /q "%TEMP%\b64decode.py" >> "%UNRENLOG%"
+    del /f /q "%TEMP%\b64decode.py" %DEBUGREDIR%
+)
+if exist "%TEMP%\choiceEx.py" (
+    echo del /f /q "%TEMP%\choiceEx.py" >> "%UNRENLOG%"
+    del /f /q "%TEMP%\choiceEx.py" %DEBUGREDIR%
+)
+
+if %DEBUGLEVEL% GEQ 1 (
+    echo === Variables === >> "%UNRENLOG%"
+    set >> "%UNRENLOG%"
+    echo === Variables === >> "%UNRENLOG%"
+)
+
+:: Restore modified configuration and we exit with the appropriate code
+"%SystemRoot%\System32\chcp.com" %OLD_CP% %DEBUGREDIR%
+
+:: Restore original console mode
+if not defined WT_SESSION (
+    echo "%SystemRoot%\System32\mode.com" con: cols=%ORIG_COLS% lines=%ORIG_LINES% >> "%UNRENLOG%"
+    "%SystemRoot%\System32\mode.com" con: cols=%ORIG_COLS% lines=%ORIG_LINES% %DEBUGREDIR%
+)
+
+if defined val endlocal & exit !val!
+
+endlocal & exit 0
 :: Drop our console/dev mode enabler into the game folder
 :console
 set "unren-console=%WORKDIR%\game\unren-console.rpy"
@@ -1581,8 +2379,8 @@ call :elog "%YEL%%ugudir%\ZLZK_UGU_soft%RES%"
 call :elog .
 call :elog -n "%EMPTY%" "!choiceh.%LNG%!.."
 
-echo "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%url%','%uguzip%')" >> "%UNRENLOG%"
-"%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%url%','%uguzip%')" %DEBUGREDIR%
+echo "%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile('%url%','%uguzip%')" >> "%UNRENLOG%"
+"%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile('%url%','%uguzip%')" %DEBUGREDIR%
 if %errorlevel% NEQ 0 (
     call :elog "%NOK%" "!UNDWNLD.%LNG%! %MAG%%url%%RES%"
     call :elog .
@@ -1606,15 +2404,16 @@ if %errorlevel% NEQ 0 (
     if !errorlevel! NEQ 0 (
         call :elog "%NOK%" "!UNEXTRACT.%LNG%! %YEL%%ugusoftzip%%RES%"
         call :elog .
-        goto :skip_ucd
+        goto :skip_ugu
     ) else (
         call :elog "%OK%"
     )
-    del /f /q "%ugusoftzip%" %DEBUGREDIR%
-    del /f /q "%uguhardzip%" %DEBUGREDIR%
-    del /f /q "%uguzip%" %DEBUGREDIR%
-    del /f /q "%TEMP%\readme.txt" %DEBUGREDIR%
 )
+:skip_ugu
+del /f /q "%ugusoftzip%" %DEBUGREDIR%
+del /f /q "%uguhardzip%" %DEBUGREDIR%
+del /f /q "%uguzip%" %DEBUGREDIR%
+del /f /q "%TEMP%\readme.txt" %DEBUGREDIR%
 timeout /T 2 >nul
 goto :finish
 
@@ -1629,8 +2428,8 @@ set "ucdzip_part2=%TEMP%\ZLZK_[2024-01-24]_[ZLZK].zip"
 set "ucddir=%WORKDIR%\game\_mods\"
 
 call :elog .
-call :elog "!INCASEOF.%LNG%!%RES%"
-call :elog "%MAG%https://f95zone.to/threads/universal-gallery-unlocker-2024-01-24-zlzk.136812/%RES%"
+call :elog "!INCASEOF.%LNG%! %RES%"
+call :elog "%MAG%%URL_REF%%RES%"
 call :elog .
 call :elog "!TWADD.%LNG%! %YEL%%ucddir%.%RES%"
 call :elog .
@@ -1639,8 +2438,8 @@ call :elog "%YEL%%ucddir%%RES%"
 call :elog .
 call :elog -n "%EMPTY%" "!choicei.%LNG%!.."
 
-echo "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%url%','%ucdzip%')" >> "%UNRENLOG%"
-"%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%url%','%ucdzip%')" %DEBUGREDIR%
+echo "%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile('%url%','%ucdzip%')" >> "%UNRENLOG%"
+"%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile('%url%','%ucdzip%')" %DEBUGREDIR%
 if not exist "%ucdzip%" (
 	call :elog "%NOK%" "!UNDWNLD.%LNG%! %MAG%%url%%RES%"
     call :elog .
@@ -1653,19 +2452,20 @@ if not exist "%ucdzip%" (
         call :elog .
         goto :skip_ucd
     ) else (
-        move /y "%ucdzip_part1%" %TEMP%\part1.zip %DEBUGREDIR%
+        move /y "%ucdzip_part1%" "%TEMP%\part1.zip" %DEBUGREDIR%
     )
     if not exist "%ucdzip_part2%" (
         call :elog "%NOK%" "!FNOTFOUND.%LNG%! %YEL%%ucdzip_part2%%RES%"
         call :elog .
         goto :skip_ucd
     ) else (
-        move /y "%ucdzip_part2%" %TEMP%\part2.zip %DEBUGREDIR%
+        move /y "%ucdzip_part2%" "%TEMP%\part2.zip" %DEBUGREDIR%
     )
     echo "%PWRSHELL%" -NoProfile -Command "Expand-Archive -Force '%TEMP%\part1.zip' '%WORKDIR%'" >> "%UNRENLOG%"
     "%PWRSHELL%" -NoProfile -Command "Expand-Archive -Force '%TEMP%\part1.zip' '%WORKDIR%'" %DEBUGREDIR%
     if !errorlevel! NEQ 0 (
         call :elog "%NOK%" "!UNEXTRACT.%LNG%! %YEL%%ucdzip_part1%%RES%"
+        call :elog .
         goto :skip_ucd
     )
     echo "%PWRSHELL%" -NoProfile -Command "Expand-Archive -Force '%TEMP%\part2.zip' '%WORKDIR%'" >> "%UNRENLOG%"
@@ -1675,15 +2475,15 @@ if not exist "%ucdzip%" (
         call :elog .
         goto :skip_ucd
     )
-    call :elog "%OK%%"
-    :skip_ucd
-	del /f /q "%ucdzip%" %DEBUGREDIR%
-    del /f /q "%ucdzip_part1%" %DEBUGREDIR%
-    del /f /q "%TEMP%\part1.zip" %DEBUGREDIR%
-    del /f /q "%ucdzip_part2%" %DEBUGREDIR%
-    del /f /q "%TEMP%\part2.zip" %DEBUGREDIR%
-    del /f /q "%TEMP%\readme.txt" %DEBUGREDIR%
+    call :elog "%OK%"
 )
+:skip_ucd
+del /f /q "%ucdzip%" %DEBUGREDIR%
+del /f /q "%ucdzip_part1%" %DEBUGREDIR%
+del /f /q "%TEMP%\part1.zip" %DEBUGREDIR%
+del /f /q "%ucdzip_part2%" %DEBUGREDIR%
+del /f /q "%TEMP%\part2.zip" %DEBUGREDIR%
+del /f /q "%TEMP%\readme.txt" %DEBUGREDIR%
 timeout /T 2 >nul
 goto :finish
 
@@ -1694,7 +2494,7 @@ set "utboxmsg.en=Checking for 7zip.exe availability."
 set "utboxmsg.fr=Vérification de la disponibilité de 7zip.exe."
 set "utboxmsg.es=Verificación de la disponibilidad de 7zip.exe."
 set "utboxmsg.it=Verifica la disponibilità di 7zip.exe."
-set "utboxmsg.de=7zip.exe Verfication."
+set "utboxmsg.de=Überprüfung der Verfügbarkeit von 7zip.exe."
 set "utboxmsg.ru=Проверка доступности 7zip.exe."
 set "utboxmsg.zh=检查7zip.exe的可用性。"
 
@@ -1725,8 +2525,8 @@ call :elog "!INCASEDEL.%LNG%!%RES%"
 call :elog "%YEL%%utbox_file%%RES%"
 call :elog .
 call :elog -n "%EMPTY%" "!choicej.%LNG%!.."
-echo "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%url%','%utboxzip%')" >> "%UNRENLOG%"
-"%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%url%','%utboxzip%')" %DEBUGREDIR%
+echo "%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile('%url%','%utboxzip%')" >> "%UNRENLOG%"
+"%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile('%url%','%utboxzip%')" %DEBUGREDIR%
 if not exist "%utboxzip%" (
     call :elog "%NOK%" "!UNDWNLD.%LNG%! %MAG%%url%%RES%"
     call :elog .
@@ -1749,8 +2549,8 @@ if not exist "%utboxzip%" (
     )
 )
 :skip_utbox
-if exist "%utboxzip%" if not %utboxzip% == "" (del /f /q "%utboxzip%" %DEBUGREDIR%)
-if exist "%utbox_tdir%" if not %utbox_tdir% == "" (rd /s /q "%utbox_tdir%" %DEBUGREDIR%)
+if exist "%utboxzip%" if not "%utboxzip%" == "" (del /f /q "%utboxzip%" %DEBUGREDIR%)
+if exist "%utbox_tdir%" if not "%utbox_tdir%" == "" (rd /s /q "%utbox_tdir%" %DEBUGREDIR%)
 
 timeout /T 2 >nul
 goto :finish
@@ -1774,8 +2574,8 @@ call :elog "%YEL%%urm_rpa%%RES%"
 call :elog .
 call :elog -n "%EMPTY%" "!choicek.%LNG%!.."
 
-echo "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%url%','%urm_zip%.tmp')" >> "%UNRENLOG%"
-"%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%url%','%urm_zip%.tmp')" %DEBUGREDIR%
+echo "%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile('%url%','%urm_zip%.tmp')" >> "%UNRENLOG%"
+"%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile('%url%','%urm_zip%.tmp')" %DEBUGREDIR%
 if not exist "%urm_zip%.tmp" (
 	call :elog "%NOK%" "!UNDWNLD.%LNG%! %YEL%!urm_name!.zip.%RES%"
     call :elog .
@@ -1790,9 +2590,10 @@ if not exist "%urm_zip%.tmp" (
 	) else (
 		call :elog "%OK%"
 	)
-    :skip_urm
-	del /f /q "%urm_zip%" %DEBUGREDIR%
 )
+:skip_urm
+del /f /q "%urm_zip%.tmp" %DEBUGREDIR%
+del /f /q "%urm_zip%" %DEBUGREDIR%
 timeout /T 2 >nul
 goto :finish
 
@@ -1815,50 +2616,59 @@ set "custom_name.de=Benutzerdefiniertes Add-on"
 set "custom_name.ru=Пользовательский аддон"
 set "custom_name.zh=自定义插件"
 
-set "enter_url.en=Enter the URL or local path to the add-on (zip, rar, or folder): "
-set "enter_url.fr=Entrez l'URL ou le chemin local vers l'add-on (zip, rar ou dossier) : "
-set "enter_url.es=Ingrese la URL o ruta local al add-on (zip, rar o carpeta): "
-set "enter_url.it=Inserisci l'URL o il percorso locale all'add-on (zip, rar o cartella): "
-set "enter_url.de=Geben Sie die URL oder den lokalen Pfad zum Add-on ein (zip, rar oder Ordner): "
-set "enter_url.ru=Введите URL или локальный путь к аддону (zip, rar или папка): "
-set "enter_url.zh=输入插件的 URL 或本地路径（zip、rar 或文件夹）："
+set "enter_url.en=Enter the URL or local path to the add-on (zip or folder): "
+set "enter_url.fr=Entrez l'URL ou le chemin local vers l'add-on (zip ou dossier) : "
+set "enter_url.es=Ingrese la URL o ruta local al add-on (zip o carpeta): "
+set "enter_url.it=Inserisci l'URL o il percorso locale all'add-on (zip o cartella): "
+set "enter_url.de=Geben Sie die URL oder den lokalen Pfad zum Add-on ein (zip oder Ordner): "
+set "enter_url.ru=Введите URL или локальный путь к аддону (zip или папка): "
+set "enter_url.zh=输入插件的 URL 或本地路径（zip 或文件夹）："
 
 call :elog .
 call :elog "!TWADD.%LNG%! %YEL%%WORKDIR%\game\!custom_name.%LNG%!...%RES%"
 call :elog .
 call :elog "!choicep.%LNG%!.."
 
+set "addon_path="
+set "temp_zip="
 set /p "addon_path=!enter_url.%LNG%!"
 if not defined addon_path (
     call :elog "%NOK%" "No path provided."
-    goto :eof
+    goto :finish
 )
 
-set "addon_path=%addon_path:"=%"
+set "addon_path=!addon_path:"=!"
 
-:: Check if it's a URL or local path
-echo %addon_path% | %SystemRoot%\System32\findstr.exe /r "^https\?://" >nul
-if %errorlevel% EQU 0 (
+:: Check if it's a URL or local path (pure batch case-insensitive prefix check)
+set "_is_url=0"
+if /i "!addon_path:~0,7!" == "http://" set "_is_url=1"
+if /i "!addon_path:~0,8!" == "https://" set "_is_url=1"
+if "!_is_url!" == "1" (
     :: It's a URL
     set "temp_zip=%TEMP%\custom_addon.zip"
     call :elog -n "%EMPTY%" "!download.%LNG%!.."
-    echo "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%addon_path%','%temp_zip%')" >> "%UNRENLOG%"
-    "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%addon_path%','%temp_zip%')" %DEBUGREDIR%
-    if !errorlevel! NEQ 0 (
-        call :elog "%NOK%" "!UNDWNLD.%LNG%! %MAG%%addon_path%%RES%"
+    set "UNREN_DL_URL=!addon_path!"
+    set "UNREN_DL_DST=!temp_zip!"
+    echo "%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile($env:UNREN_DL_URL,$env:UNREN_DL_DST)" >> "%UNRENLOG%"
+    "%PWRSHELL%" -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; (New-Object System.Net.WebClient).DownloadFile($env:UNREN_DL_URL,$env:UNREN_DL_DST)" %DEBUGREDIR%
+    set "_dl_err=!errorlevel!"
+    set "UNREN_DL_URL="
+    set "UNREN_DL_DST="
+    if !_dl_err! NEQ 0 (
+        call :elog "%NOK%" "!UNDWNLD.%LNG%! %MAG%!addon_path!%RES%"
         goto :skip_custom
     )
-    set "source=%temp_zip%"
+    set "source=!temp_zip!"
 ) else (
     :: Local path
-    if not exist "%addon_path%" (
-        call :elog "%NOK%" "!FNOTFOUND.%LNG%! %YEL%%addon_path%%RES%"
+    if not exist "!addon_path!" (
+        call :elog "%NOK%" "!FNOTFOUND.%LNG%! %YEL%!addon_path!%RES%"
         goto :skip_custom
     )
-    set "source=%addon_path%"
+    set "source=!addon_path!"
 )
 
-:: Check if it's a zip/rar or folder
+:: Check if it's a zip or folder
 if exist "%source%\*" (
     :: It's a folder, copy it
     call :elog "Copying folder..."
@@ -1917,7 +2727,6 @@ set "unr-unkonwn=%WORKDIR%\game\unr-unkonwn.rpy"
 call :elog .
 :oldname
 call :elog .
-if not "%OPTION%" == "m" echo.
 set "oldname="
 echo oldname=!renaname3.%LNG%! >> "%UNRENLOG%"
 set /p "oldname=!renaname3.%LNG%!"
@@ -1955,7 +2764,7 @@ if "%newname%" == "" (
 )
 
 >"%unr-unkonwn%.b64" (
-    <nul set /p="IyBNYWRlIGJ5IChTTSkgYWthIEpvZUx1cm1lbCBAIGY5NXpvbmUudG8NCg0KaW5pdCA5OTkgcHl0aG9uOg0KICAgIGltcG9ydCByZQ0KDQogICAgIyBQbGFjZWhvbGRlcnMgcmVwbGFjZWQgYnkgUG93ZXJTaGVsbCBiZWZvcmUgZXhlY3V0aW9uDQogICAgT0xEID0gIm9sZG5hbWUiDQogICAgTkVXID0gIm5ld25hbWUiDQoNCiAgICBkZWYgX2Nhc2VfbGlrZShzLCBtb2RlbCk6DQogICAgICAgICMgQWxpZ24gdGhlIGNhc2Ugb2YgcyB3aXRoIHRoYXQgb2YgbW9kZWwgKHVwcGVyLCBUaXRsZSwgbG93ZXIpDQogICAgICAgIGlmIG1vZGVsLmlzdXBwZXIoKToNCiAgICAgICAgICAgIHJldHVybiBzLnVwcGVyKCkNCiAgICAgICAgZWxpZiBtb2RlbFs6MV0uaXN1cHBlcigpIGFuZCBtb2RlbFsxOl0uaXNsb3dlcigpOg0KICAgICAgICAgICAgcmV0dXJuIHMuY2FwaXRhbGl6ZSgpDQogICAgICAgIGVsc2U6DQogICAgICAgICAgICByZXR1cm4gcy5sb3dlcigpDQoNCiAgICBkZWYgcmVwbGFjZV90ZXh0KHQpOg0KICAgICAgICBvbGQgPSBPTEQNCiAgICAgICAgbmV3ID0gTkVXDQoNCiAgICAgICAgb19lc2MgPSByZS5lc2NhcGUob2xkKQ0KICAgICAgICBmX29sZCA9IG9sZFs6MV0NCiAgICAgICAgZl9uZXcgPSBuZXdbOjFdDQoNCiAgICAgICAgIyAxKSBSZXBsYWNlbWVudCBvZiB0aGUgZW50aXJlIHdvcmQgKGNhc2UtaW5zZW5zaXRpdmUpIHdpdGggY2FzZSByZXN0b3JhdGlvbg0KICAgICAgICBiYXNlX3BhdCA9IHJlLmNvbXBpbGUocmYiXGIoP2k6KHtvX2VzY30pKVxiIikNCiAgICAgICAgZGVmIGJhc2VfcmVwbChtKToNCiAgICAgICAgICAgIHJldHVybiBfY2FzZV9saWtlKG5ldywgbS5ncm91cCgxKSkNCiAgICAgICAgdCA9IGJhc2VfcGF0LnN1YihiYXNlX3JlcGwsIHQpDQoNCiAgICAgICAgIyAyKSBTdHV0dGVyaW5nIHR5cGU6IGMtY29ubm9yIOKGkiBqLWpvZSAoYW5kIGNhc2UgdmFyaWFudHMpDQogICAgICAgIHN0MV9wYXQgPSByZS5jb21waWxlKHJmIlxiKFt7Zl9vbGQubG93ZXIoKX17Zl9vbGQudXBwZXIoKX1dKS0oP2k6KHtvX2VzY30pKVxiIikNCiAgICAgICAgZGVmIHN0MV9yZXBsKG0pOg0KICAgICAgICAgICAgcHJlZiA9IG0uZ3JvdXAoMSkgICAgICAgIyBwcmVmaXggbGV0dGVyIChjL0MpDQogICAgICAgICAgICBvbGRfcGFydCA9IG0uZ3JvdXAoMikgICAjIHdvcmQgKGNvbm5vci9Db25ub3IvQ09OTk9SKQ0KICAgICAgICAgICAgbmV3X3dvcmQgPSBfY2FzZV9saWtlKG5ldywgb2xkX3BhcnQpDQogICAgICAgICAgICBuZXdfZmlyc3QgPSBmX25ldy51cHBlcigpIGlmIHByZWYuaXN1cHBlcigpIGVsc2UgZl9uZXcubG93ZXIoKQ0KICAgICAgICAgICAgcmV0dXJuIGYie25ld19maXJzdH0te25ld193b3JkfSINCiAgICAgICAgdCA9IHN0MV9wYXQuc3ViKHN0MV9yZXBsLCB0KQ0KDQogICAgICAgICMgMykgU3R1dHRlcmluZyB0eXBlOiBjby1jb25ub3Ig4oaSIGpvLWpvZSAoYW5kIGNhc2UgdmFyaWFudHMpDQogICAgICAgIHN0Ml9wYXQgPSByZS5jb21waWxlKHJmIlxiKFt7Zl9vbGQubG93ZXIoKX17Zl9vbGQudXBwZXIoKX1dKShbb09dKS0oP2k6KHtvX2VzY30pKVxiIikNCiAgICAgICAgZGVmIHN0Ml9yZXBsKG0pOg0KICAgICAgICAgICAgcHJlZiA9IG0uZ3JvdXAoMSkgICAgICAgIyBwcmVmaXggbGV0dGVyIChjL0MpDQogICAgICAgICAgICBvY2hhciA9IG0uZ3JvdXAoMikgICAgICAjICdvJyBvciAnTycNCiAgICAgICAgICAgIG9sZF9wYXJ0ID0gbS5ncm91cCgzKSAgICMgd29yZCAoY29ubm9yL0Nvbm5vci9DT05OT1IpDQogICAgICAgICAgICBuZXdfd29yZCA9IF9jYXNlX2xpa2UobmV3LCBvbGRfcGFydCkNCiAgICAgICAgICAgIG5ld19maXJzdCA9IGZfbmV3LnVwcGVyKCkgaWYgcHJlZi5pc3VwcGVyKCkgZWxzZSBmX25ldy5sb3dlcigpDQogICAgICAgICAgICAjIEtlZXAgdGhlIGNhc2Ugb2YgdGhlICdvJyBsZXR0ZXIgYXMgZW5jb3VudGVyZWQNCiAgICAgICAgICAgIHJldHVybiBmIntuZXdfZmlyc3R9e29jaGFyfS17bmV3X3dvcmR9Ig0KICAgICAgICB0ID0gc3QyX3BhdC5zdWIoc3QyX3JlcGwsIHQpDQoNCiAgICAgICAgcmV0dXJuIHQNCg0KICAgIGNvbmZpZy5yZXBsYWNlX3RleHQgPSByZXBsYWNlX3RleHQNCiAgICBkZWwgcmVwbGFjZV90ZXh0DQo="
+    <nul set /p="IyBNYWRlIGJ5IChTTSkgYWthIEpvZUx1cm1lbCBAIGY5NXpvbmUudG8NCg0KaW5pdCA5OTkgcHl0aG9uOg0KICAgIGltcG9ydCByZQ0KDQogICAgIyBQbGFjZWhvbGRlcnMgcmVwbGFjZWQgYmVmb3JlIGV4ZWN1dGlvbg0KICAgIE9MRCA9ICJvbGRuYW1lIg0KICAgIE5FVyA9ICJuZXduYW1lIg0KDQogICAgZGVmIF9jYXNlX2xpa2UocywgbW9kZWwpOg0KICAgICAgICAjIEFsaWduIHRoZSBjYXNlIG9mIHMgd2l0aCB0aGF0IG9mIG1vZGVsICh1cHBlciwgVGl0bGUsIGxvd2VyKQ0KICAgICAgICBpZiBtb2RlbC5pc3VwcGVyKCk6DQogICAgICAgICAgICByZXR1cm4gcy51cHBlcigpDQogICAgICAgIGVsaWYgbW9kZWxbOjFdLmlzdXBwZXIoKSBhbmQgbW9kZWxbMTpdLmlzbG93ZXIoKToNCiAgICAgICAgICAgIHJldHVybiBzLmNhcGl0YWxpemUoKSBpZiBzLmlzdXBwZXIoKSBlbHNlIChzWzoxXS51cHBlcigpICsgc1sxOl0pDQogICAgICAgIGVsc2U6DQogICAgICAgICAgICByZXR1cm4gcy5sb3dlcigpDQoNCiAgICBkZWYgX2J1aWxkX3JlcGxhY2VyKG9sZCwgbmV3KToNCiAgICAgICAgaWYgbm90IG9sZDoNCiAgICAgICAgICAgIHJldHVybiBOb25lDQogICAgICAgIG9fZXNjID0gcmUuZXNjYXBlKG9sZCkNCiAgICAgICAgZl9vbGQgPSBvbGRbOjFdDQogICAgICAgIGZfbmV3ID0gbmV3WzoxXQ0KICAgICAgICBpZiBsZW4ob2xkKSA+PSAyIGFuZCBsZW4obmV3KSA+PSAyOg0KICAgICAgICAgICAgc19vbGQgPSBvbGRbMToyXQ0KICAgICAgICAgICAgc19uZXcgPSBuZXdbMToyXQ0KICAgICAgICAgICAgcGF0ID0gcmUuY29tcGlsZSgNCiAgICAgICAgICAgICAgICByIlxiKD86KCIgKyByZS5lc2NhcGUoZl9vbGQpICsgciIpKCIgKyByZS5lc2NhcGUoc19vbGQpICsgciIpLSgiICsgb19lc2MgKyByIil8Ig0KICAgICAgICAgICAgICAgICsgciIoIiArIHJlLmVzY2FwZShmX29sZCkgKyByIiktKCIgKyBvX2VzYyArIHIiKXwiDQogICAgICAgICAgICAgICAgKyByIigiICsgb19lc2MgKyByIikpXGIiLA0KICAgICAgICAgICAgICAgIHJlLklHTk9SRUNBU0UsDQogICAgICAgICAgICApDQogICAgICAgICAgICBkZWYgcmVwbChtKToNCiAgICAgICAgICAgICAgICBpZiBtLmdyb3VwKDEpIGlzIG5vdCBOb25lOg0KICAgICAgICAgICAgICAgICAgICBuMSA9IGZfbmV3LnVwcGVyKCkgaWYgbS5ncm91cCgxKS5pc3VwcGVyKCkgZWxzZSBmX25ldy5sb3dlcigpDQogICAgICAgICAgICAgICAgICAgIG4yID0gc19uZXcudXBwZXIoKSBpZiBtLmdyb3VwKDIpLmlzdXBwZXIoKSBlbHNlIHNfbmV3Lmxvd2VyKCkNCiAgICAgICAgICAgICAgICAgICAgcmV0dXJuICJ7MH17MX0tezJ9Ii5mb3JtYXQobjEsIG4yLCBfY2FzZV9saWtlKG5ldywgbS5ncm91cCgzKSkpDQogICAgICAgICAgICAgICAgZWxpZiBtLmdyb3VwKDQpIGlzIG5vdCBOb25lOg0KICAgICAgICAgICAgICAgICAgICBuMSA9IGZfbmV3LnVwcGVyKCkgaWYgbS5ncm91cCg0KS5pc3VwcGVyKCkgZWxzZSBmX25ldy5sb3dlcigpDQogICAgICAgICAgICAgICAgICAgIHJldHVybiAiezB9LXsxfSIuZm9ybWF0KG4xLCBfY2FzZV9saWtlKG5ldywgbS5ncm91cCg1KSkpDQogICAgICAgICAgICAgICAgZWxzZToNCiAgICAgICAgICAgICAgICAgICAgcmV0dXJuIF9jYXNlX2xpa2UobmV3LCBtLmdyb3VwKDYpKQ0KICAgICAgICBlbGlmIGxlbihuZXcpID49IDE6DQogICAgICAgICAgICBwYXQgPSByZS5jb21waWxlKA0KICAgICAgICAgICAgICAgIHIiXGIoPzooIiArIHJlLmVzY2FwZShmX29sZCkgKyByIiktKCIgKyBvX2VzYyArIHIiKXwoIiArIG9fZXNjICsgciIpKVxiIiwNCiAgICAgICAgICAgICAgICByZS5JR05PUkVDQVNFLA0KICAgICAgICAgICAgKQ0KICAgICAgICAgICAgZGVmIHJlcGwobSk6DQogICAgICAgICAgICAgICAgaWYgbS5ncm91cCgxKSBpcyBub3QgTm9uZToNCiAgICAgICAgICAgICAgICAgICAgbjEgPSBmX25ldy51cHBlcigpIGlmIG0uZ3JvdXAoMSkuaXN1cHBlcigpIGVsc2UgZl9uZXcubG93ZXIoKQ0KICAgICAgICAgICAgICAgICAgICByZXR1cm4gInswfS17MX0iLmZvcm1hdChuMSwgX2Nhc2VfbGlrZShuZXcsIG0uZ3JvdXAoMikpKQ0KICAgICAgICAgICAgICAgIGVsc2U6DQogICAgICAgICAgICAgICAgICAgIHJldHVybiBfY2FzZV9saWtlKG5ldywgbS5ncm91cCgzKSkNCiAgICAgICAgZWxzZToNCiAgICAgICAgICAgIHBhdCA9IHJlLmNvbXBpbGUociJcYigiICsgb19lc2MgKyByIilcYiIsIHJlLklHTk9SRUNBU0UpDQogICAgICAgICAgICBkZWYgcmVwbChtKToNCiAgICAgICAgICAgICAgICByZXR1cm4gIiINCiAgICAgICAgcmV0dXJuIChwYXQsIHJlcGwpDQoNCiAgICBfdW5yZW5fcmVwbGFjZXIgPSBfYnVpbGRfcmVwbGFjZXIoT0xELCBORVcpDQogICAgX3VucmVuX3ByZXZfcmVwbGFjZV90ZXh0ID0gY29uZmlnLnJlcGxhY2VfdGV4dA0KDQogICAgZGVmIHJlcGxhY2VfdGV4dCh0KToNCiAgICAgICAgaWYgX3VucmVuX3ByZXZfcmVwbGFjZV90ZXh0IGlzIG5vdCBOb25lOg0KICAgICAgICAgICAgdCA9IF91bnJlbl9wcmV2X3JlcGxhY2VfdGV4dCh0KQ0KICAgICAgICBpZiBfdW5yZW5fcmVwbGFjZXIgaXMgbm90IE5vbmU6DQogICAgICAgICAgICB0ID0gX3VucmVuX3JlcGxhY2VyWzBdLnN1YihfdW5yZW5fcmVwbGFjZXJbMV0sIHQpDQogICAgICAgIHJldHVybiB0DQoNCiAgICBjb25maWcucmVwbGFjZV90ZXh0ID0gcmVwbGFjZV90ZXh0DQogICAgZGVsIF9idWlsZF9yZXBsYWNlciwgcmVwbGFjZV90ZXh0DQo="
 )
 call :elog .
 call :pwsh_exp "!choicel.%LNG%!.." "%unr-unkonwn%"
@@ -1964,13 +2773,17 @@ if not exist "%unr-unkonwn%" (
     call :elog .
     goto :anynameend
 ) else (
-    del /f /q "%unr-unkonwn%.b64" %DEBUGREDIR%
-    echo "%PWRSHELL%" -NoProfile -Command "(Get-Content '%unr-unkonwn%.tmp') -replace 'newname', '%newname%' | Set-Content '%unr-unkonwn%'" >> "%UNRENLOG%"
-    "%PWRSHELL%" -NoProfile -Command "(Get-Content '%unr-unkonwn%.tmp') -replace 'newname', '%newname%' | Set-Content '%unr-unkonwn%'" %DEBUGREDIR%
-    echo "%PWRSHELL%" -NoProfile -Command "(Get-Content '%unr-unkonwn%') -replace 'oldname', '%oldname%' | Set-Content '%unr-unkonwn%'" >> "%UNRENLOG%"
-    "%PWRSHELL%" -NoProfile -Command "(Get-Content '%unr-unkonwn%') -replace 'oldname', '%oldname%' | Set-Content '%unr-unkonwn%'" %DEBUGREDIR%
-    if not exist "%unr-unkonwn%" (
-        call :elog "%NOK%" "!FNOTFOUND.%LNG%! %YEL%!unr-unkonwn!%RES%"
+    set "UNREN_RENAME_FILE=!unr-unkonwn!"
+    set "UNREN_OLDNAME=!oldname!"
+    set "UNREN_NEWNAME=!newname!"
+    echo "%PWRSHELL%" -NoProfile -Command "$ErrorActionPreference='Stop'; $p=$env:UNREN_RENAME_FILE; $q=[string][char]34; $bs=[string][char]92; $c=[IO.File]::ReadAllText($p,[Text.Encoding]::UTF8); $o=$env:UNREN_OLDNAME.Replace($bs,$bs+$bs).Replace($q,$bs+$q); $n=$env:UNREN_NEWNAME.Replace($bs,$bs+$bs).Replace($q,$bs+$q); $c=$c.Replace('OLD = '+$q+'oldname'+$q,'OLD = '+$q+$o+$q).Replace('NEW = '+$q+'newname'+$q,'NEW = '+$q+$n+$q); [IO.File]::WriteAllText($p,$c,(New-Object Text.UTF8Encoding($false)))" >> "%UNRENLOG%"
+    "%PWRSHELL%" -NoProfile -Command "$ErrorActionPreference='Stop'; $p=$env:UNREN_RENAME_FILE; $q=[string][char]34; $bs=[string][char]92; $c=[IO.File]::ReadAllText($p,[Text.Encoding]::UTF8); $o=$env:UNREN_OLDNAME.Replace($bs,$bs+$bs).Replace($q,$bs+$q); $n=$env:UNREN_NEWNAME.Replace($bs,$bs+$bs).Replace($q,$bs+$q); $c=$c.Replace('OLD = '+$q+'oldname'+$q,'OLD = '+$q+$o+$q).Replace('NEW = '+$q+'newname'+$q,'NEW = '+$q+$n+$q); [IO.File]::WriteAllText($p,$c,(New-Object Text.UTF8Encoding($false)))" %DEBUGREDIR%
+    set "_rn_err=!errorlevel!"
+    set "UNREN_RENAME_FILE="
+    set "UNREN_OLDNAME="
+    set "UNREN_NEWNAME="
+    if !_rn_err! NEQ 0 (
+        call :elog "%NOK%" "!LOGCHK.%LNG%!"
         call :elog .
         goto :anynameend
     ) else (
@@ -1984,11 +2797,11 @@ if not exist "%unr-unkonwn%" (
 
         call :elog "%OK%" "!rename4.%LNG%!"
     )
-    :anynameend
-    del /f /q "%unr-unkonwn%.tmp" %DEBUGREDIR%
 )
 
 :anynameend
+del /f /q "%unr-unkonwn%.b64" %DEBUGREDIR%
+del /f /q "%unr-unkonwn%.tmp" %DEBUGREDIR%
 timeout /T 2 >nul
 goto :finish
 
@@ -2043,19 +2856,19 @@ call :elog "!choicer.%LNG%!"
 
 set "file_found=0"
 set "prevDir="
-for /R ".\game" %%f in (*.rpa.org *.rpy.org *.rpyc.org) do (
+for /R ".\game" %%f in (*.*.org) do (
     set "currDir=%%~dpf"
     set "orgfile=%%f"
     set "filename=%%~nxf"
-    set "dstfilename=!filename:.org=!"
-    set "dstfile=!orgfile:.org=!"
+    set "dstfilename=%%~nf"
+    set "dstfile=%%~dpnf"
 
     set "rmsg.en=Moving %YEL%!filename!%RES% to %YEL%!dstfilename!%RES%"
     set "rmsg.fr=Renommage de %YEL%!filename!%RES% en %YEL%!dstfilename!%RES%"
     set "rmsg.es=Cambio de nombre de %YEL%!filename!%RES% a %YEL%!dstfilename!%RES%"
     set "rmsg.it=Rinominare %YEL%!filename!%RES% in %YEL%!dstfilename!%RES%"
     set "rmsg.de=Umbenennung von %YEL%!filename!%RES% in %YEL%!dstfilename!%RES%"
-    set "rmsg.tu=Переименование %YEL%!filename!%RES% в %YEL%!dstfilename!%RES%"
+    set "rmsg.ru=Переименование %YEL%!filename!%RES% в %YEL%!dstfilename!%RES%"
     set "rmsg.zh=將 %YEL%!filename!%RES% 重新命名為 %YEL%!dstfilename!%RES%"
 
     if not "!prevDir!" == "!currDir!" (
@@ -2099,7 +2912,7 @@ call :elog "!choices.%LNG%!"
 
 set "file_found=0"
 set "prevDir="
-for /R ".\game" %%f in (*.rpa.org *.rpy.org *.rpyc.org) do (
+for /R ".\game" %%f in (*.*.org) do (
     set "currDir=%%~dpf"
     set "orgfile=%%f"
     set "filename=%%~nxf"
@@ -2136,76 +2949,10 @@ if !file_found! EQU 0 (
     call :elog .
     call :elog "%SKIP%" "!NOTFOUND.%LNG%!."
     call :elog .
-    exit /b 1
+    goto :finish
 )
 timeout /T 2 >nul
 goto :finish
-
-
-:: All your choices in one shot
-:multiChoice
-if not defined MDEFS (
-    set "MDEFS=acefg"
-)
-
-set "muquest.en=Your choice (a-l,t,+,- by default [%MDEFS%]):"
-set "muquest.fr=Votre choix (a-l,t,+,- par défaut [%MDEFS%]) :"
-set "muquest.es=Su elección (a-l,t,+,- por defecto [%MDEFS%]):"
-set "muquest.it=La tua scelta (a-l,t,+,- predefinita [%MDEFS%]):"
-set "muquest.de=Ihre Auswahl (a-l,t,+,- standardmäßig [%MDEFS%]):"
-set "muquest.ru=Ваш выбор (a-l,t,+,- по умолчанию [%MDEFS%]):"
-set "muquest.zh=你的选择 (a-l,t,+,-, 默认为 [%MDEFS%]):"
-
-:: Ask user to enter multiple choices (e.g. a b c or abc)
-echo.
-echo.
-set /p "mchoice=!muquest.%LNG%! "
-if "%mchoice%" == "" set "mchoice=%MDEFS%"
-set "mchoice=%mchoice: =%"
-
-:: First, check for invalid characters
-set "VALID=abctdefghijklt+-x"
-for /L %%I in (0,1,15) do (
-    set "CHAR=!mchoice:~%%I,1!"
-    if "!CHAR!"=="" goto end_check
-    echo "!VALID!" | findstr /C:"!CHAR!" >nul || (
-        echo.
-        echo.
-        echo %RED%!uchoice.%LNG%! %YEL%!CHAR!%RES%
-        timeout /t 2 %DEBUGREDIR%
-        echo.
-    )
-)
-:end_check
-
-:: Loop through each character and call corresponding label
-for %%C in (a b c d e f g h i j k l t + -) do (
-    echo %mchoice% | find /i "%%C" >nul
-    if !errorlevel! EQU 0 (
-        if /i "%%C" == "a" call :console
-        if /i "%%C" == "b" call :debug
-        if /i "%%C" == "c" call :skip
-        if /i "%%C" == "d" call :skipall
-        if /i "%%C" == "e" call :rollback
-        if /i "%%C" == "f" call :quick
-        if /i "%%C" == "g" call :qmenu
-        if /i "%%C" == "h" call :add_ugu
-        if /i "%%C" == "i" call :add_ucd
-        if /i "%%C" == "j" call :add_utbox
-        if /i "%%C" == "k" call :add_urm
-        if /i "%%C" == "l" call :replace_anyname
-        if /i "%%C" == "t" call :extract_text
-
-        if "%%C" == "+" call :add_reg
-        if "%%C" == "-" call :remove_reg
-    )
-)
-
-echo.
-echo.
-pause
-goto :menu
-
 
 :: Extract text for translation purpose
 :extract_text
@@ -2233,8 +2980,8 @@ set "etext1.zh=正在搜索游戏名称"
 
 set "etext2.en=No game files found with .exe or .py extensions."
 set "etext2.fr=Aucun fichier de jeu trouvé avec les extensions .exe ou .py."
-set "etext2.es=No se encontraron archivos de juego con las extensiones .exe -o .py."
-set "etext2.it=Nessun file di gioco trovato con le estensioni .exe -o .py."
+set "etext2.es=No se encontraron archivos de juego con las extensiones .exe o .py."
+set "etext2.it=Nessun file di gioco trovato con le estensioni .exe o .py."
 set "etext2.de=Keine Spieldateien mit den Erweiterungen .exe oder .py gefunden."
 set "etext2.ru=Не найдено игровых файлов с расширениями .exe или .py."
 set "etext2.zh=未找到带有 .exe 或 .py 扩展名的游戏文件。"
@@ -2275,7 +3022,7 @@ set "etext7.en=Please use option 2 to decompile the game first."
 set "etext7.fr=Veuillez utiliser l'option 2 pour décompiler le jeu d'abord."
 set "etext7.es=Por favor, use la opción 2 para descompilar el juego primero."
 set "etext7.it=Si prega di utilizzare l'opzione 2 per decompilare il gioco prima."
-set "etext7.de=Bitte verwenden Sie zuerst Option 2, um das Spiel zudekompilieren."
+set "etext7.de=Bitte verwenden Sie zuerst Option 2, um das Spiel zu dekompilieren."
 set "etext7.ru=Пожалуйста, сначала используйте опцию 2, чтобы декомпилировать игру."
 set "etext7.zh=请先使用选项 2 来反编译游戏。"
 
@@ -2287,19 +3034,19 @@ set "etext8.de=Bitte verwenden Sie zuerst Option 1, um das Spiel zu entpacken."
 set "etext8.ru=Пожалуйста, сначала используйте опцию 1, чтобы распаковать игру."
 set "etext8.zh=请先使用选项 1 来解压游戏。"
 
-:: Check if needed files for extraction are present
+:: Check if needed files for extraction are present (pure batch \tl\ exclusion)
 set "RpysFound=0"
 for /r ".\game" %%F in (*.rpy) do (
-    echo %%F | %SystemRoot%\System32\findstr.exe /i /c:"\\tl\\" >nul
-    if errorlevel 1 set /a RpysFound+=1
+    set "_fp=%%F"
+    if /i "!_fp:\tl\=!" == "!_fp!" set /a RpysFound+=1
 )
 if %RpysFound% LEQ 3 (
     call :elog .
     call :elog "%NOK%" "!etext6.%LNG%!"
     set "RpycFound=0"
     for /r ".\game" %%F in (*.rpyc) do (
-        echo %%F | %SystemRoot%\System32\findstr.exe /i /c:"\\tl\\" >nul
-        if errorlevel 1 set /a RpycFound+=1
+        set "_fp=%%F"
+        if /i "!_fp:\tl\=!" == "!_fp!" set /a RpycFound+=1
     )
     if !RpycFound! GTR 0 (
         call :elog "%NOK%" "!etext7.%LNG%!"
@@ -2307,55 +3054,38 @@ if %RpysFound% LEQ 3 (
         call :elog "%NOK%" "!etext8.%LNG%!"
     )
     timeout /T 2 >nul
-    exit /b 1
+    goto :finish
 )
 
 call :elog .
-if not "%OPTION%" == "m" echo.
+if /i not "%OPTION%" == "m" echo.
 call :elog -n "%EMPTY%" "!etext1.%LNG%!..."
 
-:: find the current game name by checking the presence of same name with .exe, .py and .sh extension
-set "processed="
+:: Find the current game name by checking matching .exe and .py files
 set "fname="
-:: Do not test with sh, it can be not shipped
-for %%e in (exe py) do (
-    for %%f in (*.%%e) do (
-        set "tempfname=%%~nf"
-
-        REM Check if this name has already been processed
-        echo !processed! | %SystemRoot%\System32\findstr.exe /i "\!tempfname!" >nul
-        if errorlevel 1 (
-            REM Count how many files with this name exist
-            set /a count=0
-            for %%x in (exe py) do (
-                if exist "%%~dpf!tempfname!.%%x" (
-                    set /a count+=1
-                )
-            )
-            if !count! EQU 2 (
-                call :elog "%OK%" "%YEL%!tempfname!%RES%"
-                set "processed=!processed! !tempfname!"
-                set "fname=!tempfname!"
-                goto :found_name
-            )
-        )
+for %%f in (*.exe) do (
+    if exist "%%~dpnf.py" (
+        set "fname=%%~nf"
+        call :elog "%OK%" "%YEL%!fname!%RES%"
+        goto :found_name
     )
 )
 
 :: If no name found, ask user to input the name
-if "%fname%"  == "" (
+if not defined fname (
     call :elog "%NOK%" "!etext2.%LNG%!"
     goto :input_name
 )
 
 :input_name
 call :elog .
+set "fname="
 set /p "fname=!etext5.%LNG%!"
-if "%fname%" == "" (
+if not defined fname (
     call :elog "%NOK%" "!etext2.%LNG%!"
     goto :input_name
 ) else (
-    if not exist %WORKDIR%\%fname%.exe (
+    if not exist "%WORKDIR%\!fname!.py" (
         call :elog "%NOK%" "!etext2.%LNG%!"
         goto :input_name
     )
@@ -2366,7 +3096,7 @@ call :elog .
 set /p "translation_lang=!etext3.%LNG%!"
 
 if not defined translation_lang (
-	set "translation_lang=french"
+	set "translation_lang=english"
 )
 
 if not exist "%WORKDIR%\game\tl\" (
@@ -2381,8 +3111,8 @@ for /f "delims=" %%A in ("%WORKDIR%") do (
     endlocal
     cd /d "%%A"
 )
-echo "%PYTHONGAME%" %PYNOASSERT% "%fname%.py" "%EXTRACTDIR%" translate "%translation_lang%" >> "%UNRENLOG%"
-"%PYTHONGAME%" %PYNOASSERT% "%fname%.py" "%EXTRACTDIR%" translate "%translation_lang%" %DEBUGREDIR%
+echo "!PYTHONGAME!" !PYNOASSERT! "%fname%.py" "!EXTRACTDIR!" translate "%translation_lang%" >> "%UNRENLOG%"
+"!PYTHONGAME!" !PYNOASSERT! "%fname%.py" "!EXTRACTDIR!" translate "%translation_lang%" %DEBUGREDIR%
 if %errorlevel% NEQ 0 (
 	call :elog "%NOK%" "!etext4.%LNG%!"
 ) else (
@@ -2392,16 +3122,6 @@ timeout /T 2 >nul
 goto :finish
 
 
-:: Check if old registry key is present and require Administrator rights to remove it
-:check_old_reg
-echo %REGEXE% query "HKLM\Software\Classes\Directory\shell\Run%SCRIPTNAME%" >> "%UNRENLOG%"
-%REGEXE% query "HKLM\Software\Classes\Directory\shell\Run%SCRIPTNAME%" %DEBUGREDIR%
-if %errorlevel% EQU 0 (
-    set OLDREG=1
-) else (
-    set OLDREG=0
-)
-goto :eof
 
 
 :: Add entry to registry
@@ -2432,7 +3152,7 @@ set "areg2a.zh=脚本 %YEL%%SCRIPTDIR%%SCRIPTNAME%%RES% 将被执行。"
 
 set "areg3.en=Adding the right-click menu entry to the registry"
 set "areg3.fr=Ajout de l'entrée de menu contextuel au registre"
-set "areg3.es=Adding the right-click menu entry to the registry"
+set "areg3.es=Agregando la entrada del menú contextual al registro"
 set "areg3.it=Aggiunta della voce del menu contestuale al registro"
 set "areg3.de=Hinzufügen des Rechtsklick-Menüeintrags zur Registrierung"
 set "areg3.ru=Добавление элемента контекстного меню в реестр"
@@ -2447,7 +3167,7 @@ set "areg4.ru=Запустить скрипт %SCRIPTNAME%"
 set "areg4.zh=运行 %SCRIPTNAME% 脚本"
 
 set "areg5.en=You need to first remove the old registry key with the - option."
-set "areg5.fr=Vous deez d'abord supprimer l'ancienne clé du registre avec l'option -."
+set "areg5.fr=Vous devez d'abord supprimer l'ancienne clé du registre avec l'option -."
 set "areg5.es=Primero debe eliminar la clave de registro antigua con la opción -."
 set "areg5.it=Devi prima rimuovere la vecchia chiave di registro con l'opzione -."
 set "areg5.de=Sie müssen zuerst den alten Registrierungsschlüssel mit der - Option entfernen."
@@ -2460,7 +3180,7 @@ if %OLDREG% EQU 1 (
     call :elog "%YEL%!areg5.%LNG%!%RES%"
     call :elog .
     pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-    exit /b
+    goto :finish
 )
 
 call :elog .
@@ -2477,7 +3197,7 @@ set /a error=%error%+%errorlevel%
 %REGEXE% add "HKCU\Software\Classes\Directory\shell\Run%SCRIPTNAME%\command" /ve /d "%SystemRoot%\System32\cmd.exe /c cd /d \"%%V\" && \"%SCRIPTDIR%%SCRIPTNAME%\" \"%%V\"" /f %DEBUGREDIR%
 set /a error=%error%+%errorlevel%
 %REGEXE% add "HKCU\Software\Classes\Directory\Background\shell\Run%SCRIPTNAME%" /ve /d "!areg4.%LNG%!" /f %DEBUGREDIR%
-set error=%errorlevel%
+set /a error=%error%+%errorlevel%
 %REGEXE% add "HKCU\Software\Classes\Directory\Background\shell\Run%SCRIPTNAME%" /v "Icon" /d "%SystemRoot%\System32\shell32.dll,-154" /f %DEBUGREDIR%
 set /a error=%error%+%errorlevel%
 %REGEXE% add "HKCU\Software\Classes\Directory\Background\shell\Run%SCRIPTNAME%\command" /ve /d "%SystemRoot%\System32\cmd.exe /c cd /d \"%%V\" && \"%SCRIPTDIR%%SCRIPTNAME%\" \"%%V\"" /f %DEBUGREDIR%
@@ -2614,304 +3334,13 @@ if %errorlevel% EQU 0 (
     call :elog "!admright3.%LNG%!"
     call :elog .
     timeout /T 2 >nul
-    echo "%PWRSHELL%" -NoProfile -Command "Start-Process '%~f0' -ArgumentList '%WORKDIR%' -Verb RunAs" >> "%UNRENLOG%"
-    "%PWRSHELL%" -NoProfile -Command "Start-Process '%~f0' -ArgumentList '%WORKDIR%' -Verb RunAs" %DEBUGREDIR%
+    echo "%PWRSHELL%" -NoProfile -Command "Start-Process '%~f0' -ArgumentList ([char]34 + '%WORKDIR%' + [char]34) -Verb RunAs" >> "%UNRENLOG%"
+    "%PWRSHELL%" -NoProfile -Command "Start-Process '%~f0' -ArgumentList ([char]34 + '%WORKDIR%' + [char]34) -Verb RunAs" %DEBUGREDIR%
 
     goto :exitn
 )
 endlocal
 goto :eof
-
-
-:: Replace batch file if updated an set relauch if needed
-:update_file
-goto :eof
-set "updating.en=Updating batch file: "
-set "updating.fr=Mise à jour du fichier batch : "
-set "updating.es=Actualizando archivo por lotes: "
-set "updating.it=Aggiornamento del file batch: "
-set "updating.de=Aktualisierung der Batch-Datei: "
-set "updating.ru=Обновление пакетного файла: "
-set "updating.zh=正在更新批处理文件："
-
-set "rupdating.en=Updating the running batch file: "
-set "rupdating.fr=Mise à jour du fichier batch en cours : "
-set "rupdating.es=Actualizando el archivo por lotes en ejecución: "
-set "rupdating.it=Aggiornamento del file batch in esecuzione: "
-set "rupdating.de=Aktualisierung der laufenden Batch-Datei: "
-set "rupdating.ru=Обновление запущенного пакетного файла: "
-set "rupdating.zh=正在更新运行中的批处理文件："
-
-set "batch_name=%~1"
-set "running_batch=%~nx0"
-
-:: If no difference do nothing
-%SystemRoot%\System32\fc.exe "%UPD_TDIR%\%batch_name%.bat" "%SCRIPTDIR%%batch_name%.bat" %DEBUGREDIR%
-if %errorlevel% EQU 0 (
-    goto :eof
-)
-
-:: Check if the new batch file is different from the running one
-if "%batch_name%.bat" == "%running_batch%" goto :special_upd
-
-call :elog -n "%EMPTY%" "!updating.%LNG%! %YEL%%SCRIPTDIR%%batch_name%.bat%RES%"
-move /y "%SCRIPTDIR%%batch_name%.bat" "%SCRIPTDIR%%batch_name%.old" %DEBUGREDIR%
-if %errorlevel% NEQ 0 (
-    call :elog "%NOK%" "!LOGCHK.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 2
-)
-copy /y "%UPD_TDIR%\%batch_name%.bat" "%SCRIPTDIR%%batch_name%.bat" %DEBUGREDIR%
-if %errorlevel% NEQ 0 (
-    call :elog "%NOK%" "!LOGCHK.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 2
-) else (
-    call :elog "%OK%"
-)
-timeout /T 2 >nul
-goto :eof
-
-
-:special_upd
-call :elog -n "%EMPTY%" "!rupdating.%LNG%! %YEL%%SCRIPTDIR%%batch_name%.bat %RES%"
-copy /y "%SCRIPTDIR%%batch_name%.bat" "%SCRIPTDIR%%batch_name%.old" %DEBUGREDIR%
-if %errorlevel% NEQ 0 (
-    call :elog "%NOK%" "!LOGCHK.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 2
-)
-copy /y "%UPD_TDIR%\%batch_name%.bat" "%SCRIPTDIR%%batch_name%-new.bat" %DEBUGREDIR%
-if %errorlevel% NEQ 0 (
-    call :elog "%NOK%" "!LOGCHK.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 2
-) else (
-    call :elog "%OK%"
-)
-set "relaunch=1"
-goto :eof
-
-
-:: When it's not unavailable, show message and exit
-:unavailable
-setlocal enabledelayedexpansion
-if "%RENPYVERSION%" == "7" (
-    set "unavailable.en=This feature is unavailable in this version."
-    set "unavailable.fr=Cette fonctionnalité n'est pas disponible dans cette version."
-    set "unavailable.es=Esta función no está disponible en esta versión."
-    set "unavailable.it=Questa funzione non è disponibile in questa versione."
-    set "unavailable.de=Diese Funktion ist in dieser Version nicht verfügbar."
-    set "unavailable.ru=Эта функция недоступна в этой версии."
-    set "unavailable.zh=此功能在此版本中不可用。"
-)
-if "%RENPYVERSION%" == "8" (
-    set "unavailable.en=This feature is unavailable for now, need more coding."
-    set "unavailable.fr=Cette fonctionnalité n'est pas disponible pour le moment, nécessite plus de codage."
-    set "unavailable.es=Esta función no está disponible por ahora, necesita más codificación."
-    set "unavailable.it=Questa funzione non è disponibile per ora, necessita di più codice."
-    set "unavailable.de=Diese Funktion ist derzeit nicht verfügbar, es wird mehr Programmierung benötigt."
-    set "unavailable.ru=Эта функция недоступна, требуется больше кода."
-    set "unavailable.zh=此功能暂不可用，需要更多编码。"
-)
-
-call :elog .
-call :elog "%WARN%" "!unavailable.%LNG%!"
-
-timeout /T 2 >nul
-endlocal
-goto :menu
-
-
-:: Verify if an update is necessary
-:check_update
-goto :eof
-:: This URL should point to a text file containing the latest version link
-set "upd_url=https://github.com/Lurmel/UnRen-forall/blob/main/UnRen-link.txt?raw=true"
-set "upd_link=UnRen-link"
-set "upd_file=UnRen-new"
-set "upd_clog=UnRen-Changelog"
-set "new_upd=0"
-set "relaunch=0"
-
-set "cupd1.en=Checking for updates"
-set "cupd1.fr=Vérification des mises à jour"
-set "cupd1.es=Comprobando si hay actualizaciones"
-set "cupd1.it=Controllo degli aggiornamenti"
-set "cupd1.de=Überprüfung auf Updates"
-set "cupd1.ru=Проверка обновлений"
-set "cupd1.zh=正在检查更新"
-
-set "cupd2.en=No updates found."
-set "cupd2.fr=Aucune mise à jour trouvée."
-set "cupd2.es=No se encontraron actualizaciones."
-set "cupd2.it=Nessun aggiornamento trovato."
-set "cupd2.de=Keine Updates gefunden."
-set "cupd2.ru=Обновлений не найдено."
-set "cupd2.zh=未找到更新。"
-
-set "cupd3.en=An update is available."
-set "cupd3.fr=Une mise à jour est disponible."
-set "cupd3.es=Una actualización está disponible."
-set "cupd3.it=Un aggiornamento è disponibile."
-set "cupd3.de=Ein Update ist verfügbar."
-set "cupd3.ru=Доступно обновление."
-set "cupd3.zh=有可用的更新。"
-
-set "cupd4.en=Downloading the latest version from:"
-set "cupd4.fr=Téléchargement de la dernière version depuis :"
-set "cupd4.es=Descargando la última versión desde:"
-set "cupd4.it=Download dell'ultima versione da:"
-set "cupd4.de=Herunterladen der neuesten Version von:"
-set "cupd4.ru=Загрузка последней версии с:"
-set "cupd4.zh=正在从以下位置下载最新版本："
-
-set "cupd5.en=Update complete."
-set "cupd5.fr=Mise à jour terminée."
-set "cupd5.es=Actualización completa."
-set "cupd5.it=Aggiornamento completato."
-set "cupd5.de=Update abgeschlossen."
-set "cupd5.ru=Обновление завершено."
-set "cupd5.zh=更新完成。"
-
-set "cupd6.en=Error downloading update."
-set "cupd6.fr=Erreur lors du téléchargement de la mise à jour."
-set "cupd6.es=Error al descargar la actualización."
-set "cupd6.it=Errore durante il download dell'aggiornamento."
-set "cupd6.de=Fehler beim Herunterladen des Updates."
-set "cupd6.ru=Ошибка при загрузке обновления."
-set "cupd6.zh=下载更新时出错。"
-
-set "cupd7.en=Do you want to update now? [Y/N] (default: N):"
-set "cupd7.fr=Voulez-vous faire la mise à jour maintenant ? [O/N] (défaut : N) :"
-set "cupd7.es=¿Desea actualizar ahora? [S/N] (predeterminado: N):"
-set "cupd7.it=Vuoi aggiornare adesso? [S/N] (impostazione predefinita: N):"
-set "cupd7.de=Möchten Sie jetzt aktualisieren? [Y/N] (Standard: N):"
-set "cupd7.ru=Хотите обновиться сейчас? [Y/N] (по умолчанию: N):"
-set "cupd7.zh=是否立即更新？[Y/N]（默认 N）："
-
-set "cupd8.en=No download update link found."
-set "cupd8.fr=Aucun lien de téléchargement de mise à jour trouvé."
-set "cupd8.es=No se encontró el enlace de descarga de la actualización."
-set "cupd8.it=Non è stato trovato il link per il download dell'aggiornamento."
-set "cupd8.de=Kein Download-Update-Link gefunden."
-set "cupd8.ru=Ссылка для загрузки обновления не найдена."
-set "cupd8.zh=未找到下载更新链接。"
-
-call :elog .
-call :elog -n "%EMPTY%" "!cupd1.%LNG%!..."
-del /f /q "%TEMP%\%upd_link%.tmp" %DEBUGREDIR%
-echo "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%upd_url%', '%TEMP%\%upd_link%.tmp')" >> "%UNRENLOG%"
-"%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%upd_url%', '%TEMP%\%upd_link%.tmp')" %DEBUGREDIR%
-if not exist "%TEMP%\%upd_link%.tmp" (
-    call :elog "%NOK%" "!cupd6.%LNG%!"
-    goto :eof
-) else (
-    REM First time
-    if not exist "%SCRIPTDIR%%upd_link%.txt" (
-        copy /y nul "%SCRIPTDIR%%upd_link%.txt" %DEBUGREDIR%
-    )
-    %SystemRoot%\System32\fc.exe "%TEMP%\%upd_link%.tmp" "%SCRIPTDIR%%upd_link%.txt" %DEBUGREDIR%
-    if !errorlevel! GEQ 1 (
-        call :elog "%OK%" "%YEL%!cupd3.%LNG%!%RES%"
-
-        REM Rename and launch %upd_link%.bat to generate UnRen-Changelog.txt
-        copy /y "%TEMP%\%upd_link%.tmp" "%SCRIPTDIR%%upd_link%.bat" %DEBUGREDIR%
-        set "forall_url="
-        call "%SCRIPTDIR%%upd_link%.bat" %DEBUGREDIR%
-        del /f /q "%SCRIPTDIR%%upd_link%.bat" %DEBUGREDIR%
-        if not defined forall_url (
-            call :elog "%NOK%" "%YEL%!cupd8.%LNG%!%RES%"
-            call :elog .
-            timeout /T 2 >nul
-            goto :eof
-        )
-        move /y "%SCRIPTDIR%%upd_clog%.txt" "%SCRIPTDIR%%upd_clog%.b64" %DEBUGREDIR%
-        echo "%PWRSHELL%" -NoProfile -Command "[IO.File]::WriteAllBytes('%SCRIPTDIR%%upd_clog%.tmp', [Convert]::FromBase64String((Get-Content '%SCRIPTDIR%%upd_clog%.b64' -Raw)))" >> "%UNRENLOG%"
-        "%PWRSHELL%" -NoProfile -Command "[IO.File]::WriteAllBytes('%SCRIPTDIR%%upd_clog%.tmp', [Convert]::FromBase64String((Get-Content '%SCRIPTDIR%%upd_clog%.b64' -Raw)))" %DEBUGREDIR%
-        call :elog .
-        type "%SCRIPTDIR%%upd_clog%.tmp"
-        del /f /q "%SCRIPTDIR%%upd_clog%.b64" %DEBUGREDIR%
-        del /f /q "%SCRIPTDIR%%upd_clog%.tmp" %DEBUGREDIR%
-
-        call :elog .
-        call :elog .
-        call :choiceEx "!cupd7.%LNG%!" "OSJYN" "N" "%CTIME%" "-rawMsg"
-        if !errorlevel! EQU 5 goto :eof
-        set "new_upd=1"
-    ) else (
-        call :elog "%SKIP%" "%YEL%!cupd2.%LNG%!%RES%"
-
-        goto :eof
-    )
-)
-
-call :elog .
-call :elog "!INCASEOF.%LNG%!%RES%"
-call :elog "%MAG%%URL_REF%%RES%"
-if %new_upd% EQU 1 (
-    call :elog .
-    call :elog -n "%EMPTY%" "!cupd4.%LNG%! %YEL%%forall_url%%RES%..."
-    echo "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%forall_url%','%TEMP%\%upd_file%.tmp')" >> "%UNRENLOG%"
-    "%PWRSHELL%" -NoProfile -Command "(New-Object System.Net.WebClient).DownloadFile('%forall_url%','%TEMP%\%upd_file%.tmp')" %DEBUGREDIR%
-    if not exist "%TEMP%\%upd_file%.tmp" (
-        call :elog "%NOK%" "%YEL%!cupd6.%LNG%!%RES%"
-        call :elog .
-        timeout /T 2 >nul
-
-        goto :eof
-    ) else (
-        move /y "%TEMP%\%upd_file%.tmp" "%TEMP%\%upd_file%.zip" %DEBUGREDIR%
-        if not exist "%TEMP%\%upd_file%.zip" (
-            call :elog "%NOK%" "%YEL%!cupd6.%LNG%!%RES%"
-            call :elog .
-            timeout /T 2 >nul
-
-            goto :eof
-        ) else (
-            if exist "%UPD_TDIR%" rd /s /q "%UPD_TDIR%" %DEBUGREDIR%
-            mkdir "%UPD_TDIR%" %DEBUGREDIR%
-            echo "%PWRSHELL%" -NoProfile -Command "Expand-Archive -Path '%TEMP%\%upd_file%.zip' -DestinationPath '%UPD_TDIR%' -Force" >> "%UNRENLOG%"
-            "%PWRSHELL%" -NoProfile -Command "Expand-Archive -Path '%TEMP%\%upd_file%.zip' -DestinationPath '%UPD_TDIR%' -Force" %DEBUGREDIR%
-            if !errorlevel! NEQ 0 (
-                call :elog "%NOK%" "%YEL%!cupd6.%LNG%!%RES%"
-                call :elog .
-                timeout /T 2 >nul
-
-                goto :eof
-            ) else (
-                del /f /q "%TEMP%\%upd_file%.zip" %DEBUGREDIR%
-            )
-            for %%f in (forall legacy current) do (
-                call :update_file "UnRen-%%~f"
-            )
-            copy /y "%TEMP%\%upd_link%.tmp" "%SCRIPTDIR%%upd_link%.txt" %DEBUGREDIR%
-            rd /s /q "%UPD_TDIR%" %DEBUGREDIR%
-            if !relaunch! EQU 1 (
-                call :elog .
-                timeout /T 2 >nul
-                call "%SCRIPTDIR%!BASENAME!-new.bat" "%WORKDIR%"
-
-                call :exitn 0
-            )
-            call :elog .
-            call :elog "%OK%" "%YEL%!cupd5.%LNG%!%RES%"
-            call :elog .
-        )
-    )
-)
-timeout /T 2 >nul
-goto :finish
-
-
 :: Check if all files were downloaded successfully
 :check_all_files
 set "cfile.en=Verification that all files are present"
@@ -2946,741 +3375,17 @@ for %%F in (legacy current forall) do (
     )
 )
 
-:: Cleaning after an update
-set "BASENAMENONEW=%BASENAME:-new=%"
-if exist "%SCRIPTDIR%%BASENAMENONEW%-new.bat" (
-    if "%SCRIPTNAME%" == "%BASENAMENONEW%-new.bat" (
-        copy /y "%SCRIPTDIR%%BASENAMENONEW%-new.bat" "%SCRIPTDIR%%BASENAMENONEW%.bat" %DEBUGREDIR%
-    ) else (
-        del /f /q "%SCRIPTDIR%%BASENAME%-new.bat" %DEBUGREDIR%
-    )
-)
-del /f /q "%SCRIPTDIR%%BASENAMENONEW%.old" %DEBUGREDIR%
-
 call :elog "%OK%"
 exit /b
 
 
 :: We are done and go back to menu
 :finish
-if "%OPTION%" == "m" goto :eof
+if /i "%OPTION%" == "m" goto :eof
 echo.
 timeout /t 2 %DEBUGREDIR%
-if "%nocls%" EQU 0 cls
+if "%NOCLS%" == "0" cls
 
 goto :menu
 
 
-:: Remove username from the log file.
-:remove_username
-setlocal enabledelayedexpansion
-set "templog=%UNRENLOG%.temp"
-
-call :elog -n "%EMPTY%" "!choicez.%LNG%!..."
-if exist "%UNRENLOG%" (
-    echo "%PWRSHELL%" -NoProfile -Command "(Get-Content -Raw -Path '%UNRENLOG%') -replace '(?i)\\Users\\[^\\]+', '\Users\XXX' | Set-Content -Path '%templog%' -Encoding UTF8" >> "%UNRENLOG%"
-    "%PWRSHELL%" -NoProfile -Command "(Get-Content -Raw -Path '%UNRENLOG%') -replace '(?i)\\Users\\[^\\]+', '\Users\XXX' | Set-Content -Path '%templog%' -Encoding UTF8" %DEBUGREDIR%
-    if !errorlevel! EQU 0 (
-        move /y "%templog%" "%UNRENLOG%" %DEBUGREDIR%
-        call :elog "%OK%"
-        timeout /T 2 >nul
-    ) else (
-        call :elog "%NOK%" "!LOGCHK.%LNG%!"
-        timeout /T 2 >nul
-    )
-) else (
-    call :elog "%NOK%" "!FNOTFOUND.%LNG%! %YEL%%UNRENLOG%%RES%"
-    timeout /T 2 >nul
-)
-
-endlocal
-exit /b
-
-
-:: Params:
-:: 1 - Message to display
-:: 2 - Choices list (e.g. "YN" for Yes/No)
-:: 3 - Default choice (e.g. "N" for No)
-:: 4 - Timeout in seconds (e.g. "10" for 10 seconds)
-:: 5 - Additional options (optional) (e.g. "-rawMsg" to not encapsulate the default choice in the choice list)
-:choiceEx
-setlocal enabledelayedexpansion
-set "choiceEx=%TEMP%\choiceEx.py"
-if not exist "%choiceEx%" if not defined ALREADYCREATED (
-    >"%choiceEx%.b64" (
-        <nul set /p="IyEvdXNyL2Jpbi9lbnYgcHl0aG9uDQojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQ0KDQppbXBvcnQgc3lzDQppbXBvcnQgdGltZQ0KaW1wb3J0IG1zdmNydA0KaW1wb3J0IGNvZGVjcw0KDQppZiBzeXMudmVyc2lvbl9pbmZvWzBdIDwgMzoNCiAgICBpbXBvcnQgY3R5cGVzDQogICAgIyBGb3JjZSBsYSBjb25zb2xlIFdpbmRvd3MgZW4gVVRGLTgNCiAgICBjdHlwZXMud2luZGxsLmtlcm5lbDMyLlNldENvbnNvbGVDUCg2NTAwMSkNCiAgICBjdHlwZXMud2luZGxsLmtlcm5lbDMyLlNldENvbnNvbGVPdXRwdXRDUCg2NTAwMSkNCg0KICAgICMgQ1JVQ0lBTDogRW52ZWxvcHBlIHN0ZG91dCBhdmVjIHVuIHdyaXRlciBVVEYtOA0KICAgIHN5cy5zdGRvdXQgPSBjb2RlY3MuZ2V0d3JpdGVyKCd1dGYtOCcpKHN5cy5zdGRvdXQpDQogICAgc3lzLnN0ZGVyciA9IGNvZGVjcy5nZXR3cml0ZXIoJ3V0Zi04Jykoc3lzLnN0ZGVycikNCg0KIyBHw6hyZSBsZXMgZGV1eCBQeXRob24gMiBldCAzDQppZiBzeXMudmVyc2lvbl9pbmZvWzBdIDwgMzoNCiAgICBtc2cgPSBzeXMuYXJndlsxXS5kZWNvZGUoJ2xhdGluLTEnKSBpZiBpc2luc3RhbmNlKHN5cy5hcmd2WzFdLCBzdHIpIGVsc2Ugc3lzLmFyZ3ZbMV0NCmVsc2U6DQogICAgbXNnID0gc3lzLmFyZ3ZbMV0NCg0KY2hvaWNlcyAgICAgPSBzeXMuYXJndlsyXQ0KZGVmYXVsdCAgICAgPSBzeXMuYXJndlszXQ0KdGltZW91dCAgICAgPSBpbnQoc3lzLmFyZ3ZbNF0pDQpyYXcgICAgICAgICA9IChsZW4oc3lzLmFyZ3YpID4gNSBhbmQgc3lzLmFyZ3ZbNV0gPT0gIi1yYXdNc2ciKQ0KDQppZiByYXc6DQogICAgZGlzcGxheSA9IG1zZw0KZWxzZToNCiAgICBkaXNwID0gWyJbJXNdIiAlIGMgaWYgYyA9PSBkZWZhdWx0IGVsc2UgYyBmb3IgYyBpbiBjaG9pY2VzXQ0KICAgIGRpc3BsYXkgPSAiJXMgKCVzLCB0aW1lb3V0ICVzcykgOiAiICUgKG1zZywgJy8nLmpvaW4oZGlzcCksIHRpbWVvdXQpDQoNCnN5cy5zdGRvdXQud3JpdGUoZGlzcGxheSkNCnN5cy5zdGRvdXQuZmx1c2goKQ0KDQplbmQgPSB0aW1lLnRpbWUoKSArIHRpbWVvdXQNCnJlc3VsdCA9IGRlZmF1bHQNCg0Kd2hpbGUgdGltZS50aW1lKCkgPCBlbmQ6DQogICAgaWYgbXN2Y3J0LmtiaGl0KCk6DQogICAgICAgIGtleSA9IG1zdmNydC5nZXR3Y2goKQ0KICAgICAgICBpZiBrZXkgPT0gIlxyIjogICMgRW50ZXINCiAgICAgICAgICAgIGJyZWFrDQogICAgICAgIGtleSA9IGtleS51cHBlcigpDQogICAgICAgIGlmIGtleSBpbiBjaG9pY2VzOg0KICAgICAgICAgICAgcmVzdWx0ID0ga2V5DQogICAgICAgICAgICBicmVhaw0KICAgIHRpbWUuc2xlZXAoMC4wNSkNCg0Kc3lzLnN0ZG91dC53cml0ZShyZXN1bHQpDQpzeXMuc3Rkb3V0LndyaXRlKCJcbiIpDQpzeXMuZXhpdChjaG9pY2VzLmluZGV4KHJlc3VsdCkgKyAxKQ=="
-    )
-    if defined PYTHONSYST (
-        echo "%PYTHONSYST%" %PYOPTS% "%TEMP%\b64decode.py" "%choiceEx%.b64" "%choiceEx%.tmp" >> "%UNRENLOG%"
-        "%PYTHONSYST%" %PYOPTS% "%TEMP%\b64decode.py" "%choiceEx%.b64" "%choiceEx%.tmp" %DEBUGREDIR%
-    ) else (
-        echo "%PWRSHELL%" -NoProfile -Command "& { [IO.File]::WriteAllBytes('%choiceEx%.tmp', [Convert]::FromBase64String([IO.File]::ReadAllText('%choiceEx%.b64')))}" >> "%UNRENLOG%"
-        "%PWRSHELL%" -NoProfile -Command "& { [IO.File]::WriteAllBytes('%choiceEx%.tmp', [Convert]::FromBase64String([IO.File]::ReadAllText('%choiceEx%.b64')))}" %DEBUGREDIR%
-    )
-    echo move /y "%choiceEx%.tmp" "%choiceEx%" >> "%UNRENLOG%"
-    move /y "%choiceEx%.tmp" "%choiceEx%" %DEBUGREDIR%
-    del /f /q "%choiceEx%.b64" >> "%UNRENLOG%"
-    del /f /q "%choiceEx%.b64" %DEBUGREDIR%
-    set "alreadycreated=1"
-)
-
-echo "%PYTHONGAME%" %PYNOASSERT% "%choiceEx%" "%~1" "%~2" "%~3" "%~4" "%~5" >> "%UNRENLOG%"
-"%PYTHONGAME%" %PYNOASSERT% "%choiceEx%" "%~1" "%~2" "%~3" "%~4" "%~5"
-
-endlocal & set "ALREADYCREATED=%alreadycreated%" & exit /b %errorlevel%
-
-
-:: For debugging help
-:DisplayVars
-set "emsg=%~1"
-
->> "%UNRENLOG%" echo.
-echo "%emsg%" >> "%UNRENLOG%"
-echo LNG            = %LNG% >> "%UNRENLOG%"
-echo POWERSHELL     = %PWRSHELL% >> "%UNRENLOG%"
-echo SCRIPTDIR      = %SCRIPTDIR% >> "%UNRENLOG%"
-echo WORKDIR        = %WORKDIR% >> "%UNRENLOG%"
-echo PYTHONHOME     = %PYTHONHOME% >> "%UNRENLOG%"
-echo PYTHONPATH     = %PYTHONPATH% >> "%UNRENLOG%"
-echo PYTHONSYST     = [%PYTHONSYST%] >> "%UNRENLOG%"
-echo PYTHONGAME     = %PYTHONGAME% >> "%UNRENLOG%"
-echo PYNOASSERT     = [%PYNOASSERT%] >> "%UNRENLOG%"
-echo PYTHONV2       = [%PYTHONV2%] >> "%UNRENLOG%"
-echo PYTHONV2OPTS   = [%PYTHONV2OPTS%] >> "%UNRENLOG%"
-echo PYTHONV3       = [%PYTHONV3%] >> "%UNRENLOG%"
-echo PYTHONV3OPTS   = [%PYTHONV3OPTS%] >> "%UNRENLOG%"
-echo PYTHONVERS     = [%PYTHONVERS%] >> "%UNRENLOG%"
-echo RPATOOL_NEW    = %RPATOOL_NEW% >> "%UNRENLOG%"
-echo UNRPYC_NEW     = %UNRPYC_NEW% >> "%UNRENLOG%"
-echo RENPYVERSION   = [%RENPYVERSION%] >> "%UNRENLOG%"
-echo OFFSET         = [%OFFSET%] >> "%UNRENLOG%"
->> "%UNRENLOG%" echo.
-exit /b
-
-
-:: Expand a b64-encoded and save it as a file
-:: Usage:
-::   call :pwsh_exp "Message to display while expanding" "path\to\file_to_expand"
-:pwsh_exp
-set "expmsg=%~1"
-set "f2expand=%~2"
-::set DEBUGLEVEL=1
-
-if %DEBUGLEVEL% GEQ 1 (
-    echo "expmsg=%expmsg%" >> "%UNRENLOG%"
-    echo "f2expand=%f2expand%" >> "%UNRENLOG%"
-    echo "PREVMSG=%PREVMSG%" >> "%UNRENLOG%"
-    echo "PREVMOD=%PREVMOD%" >> "%UNRENLOG%"
-)
-
-call :elog -n "%EMPTY%" "%expmsg%"
-if not exist "%f2expand%.b64" (
-    call :elog "%NOK%" "!FCREATE.%LNG%! %YEL%!f2expand!.b64%RES%"
-    goto :eof
-) else (
-    set "f2ps=!f2expand:'=''!"
-    if defined PYTHONSYST (
-        echo "%PYTHONSYST%" %PYOPTS% "%TEMP%\b64decode.py" "!f2ps!.b64" "!f2ps!.tmp" >> "%UNRENLOG%"
-        "%PYTHONSYST%" %PYOPTS% "%TEMP%\b64decode.py" "!f2ps!.b64" "!f2ps!.tmp"
-    ) else (
-        echo "%PWRSHELL%" -NoProfile -Command "& { $src='!f2ps!.b64'; $dst='!f2ps!.tmp'; [IO.File]::WriteAllBytes($dst, [Convert]::FromBase64String([IO.File]::ReadAllText($src)))}" >> "%UNRENLOG%"
-        "%PWRSHELL%" -NoProfile -Command "& { $src='!f2ps!.b64'; $dst='!f2ps!.tmp'; [IO.File]::WriteAllBytes($dst, [Convert]::FromBase64String([IO.File]::ReadAllText($src)))}" %DEBUGREDIR%
-    )
-    echo del /f /q "!f2expand!.b64" >> "%UNRENLOG%"
-    del /f /q "!f2expand!.b64" %DEBUGREDIR%
-    if not exist "%f2expand%.tmp" (
-        call :elog "%NOK%" "!FCREATE.%LNG%! %YEL%!f2expand!.tmp%RES%"
-        goto :eof
-    ) else (
-        echo move /y "!f2expand!.tmp" "!f2expand!" >> "%UNRENLOG%"
-        move /y "!f2expand!.tmp" "!f2expand!" %DEBUGREDIR%
-    )
-)
-set "expmsg=" & set "f2expand=" & set "f2ps="
-::set DEBUGLEVEL=0
-exit /b
-
-
-:: Retrieves the system language via the registry
-:CheckLanguage
-setlocal enabledelayedexpansion
-for /f "tokens=3" %%A in ('%REGEXE% query "HKCU\Control Panel\International" /v LocaleName ^| findstr LocaleName') do (
-    set "LOCALE=%%A"
-)
-
-:: Extract the first two characters of the language code (e.g., fr-FR -> fr)
-set "lng=!LOCALE:~0,2!"
-
-:: Converts to lowercase
-set "lng=!lng:EN=en!"
-set "lng=!lng:FR=fr!"
-set "lng=!lng:ES=es!"
-set "lng=!lng:IT=it!"
-set "lng=!lng:DE=de!"
-set "lng=!lng:RU=ru!"
-set "lng=!lng:ZH=zh!"
-
-:: Language support test
-:lngtest
-set "SUPPORTED= de es en fr it ru zh "
-set "find= %lng% "
-echo "%SUPPORTED%" | %SystemRoot%\System32\findstr.exe /i "%find%" >nul
-if %errorlevel% NEQ 0 set "lng=en"
-
-:: To be able to take screenshots for F95zone
-if not "%~2" == "" (
-    echo "%SUPPORTED%" | %SystemRoot%\System32\findstr.exe /i " %~2 " >nul
-    if %errorlevel% EQU 0 set "lng=%~2"
-)
-endlocal & set "LNG=%lng%"
-exit /b
-
-
-:: We need PowerShell for later, make sure it exists
-:CheckPowershell
-setlocal enabledelayedexpansion
-
-set "pshell.en=Checking PowerShell Availability"
-set "pshell.fr=Vérification de la disponibilité de PowerShell"
-set "pshell.es=Comprobando la disponibilidad de PowerShell"
-set "pshell.it=Verifica della disponibilità di PowerShell"
-set "pshell.de=Überprüfung der Verfügbarkeit von PowerShell"
-set "pshell.ru=Проверка доступности PowerShell"
-set "pshell.zh=检查 PowerShell 是否可用"
-
-set "pwrshell=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-
-call :elog -n "%EMPTY%" "!pshell.%LNG%!..."
-
-for /f "delims=" %%A in ('%SystemRoot%\System32\where.exe pwsh.exe 2^>nul') do (
-    if not "%%A" == "" set "pwrshell=%%A"
-)
-
-if not exist "%pwrshell%" (
-    set "pshell1.en=Powershell is required"
-    set "pshell1.fr=Erreur Powershell est requis"
-    set "pshell1.es=Error Se requiere Powershell"
-    set "pshell1.it=Errore Powershell è richiesto"
-    set "pshell1.de=Fehler Powershell ist erforderlich"
-    set "pshell1.ru=Ошибка требуется PowerShell"
-    set "pshell1.zh=需要 PowerShell"
-
-    set "pshell2.en=This is included in Windows 7, 8 and 10. XP/Vista users can"
-    set "pshell2.fr=Ce programme est inclus dans Windows 7, 8 et 10. Les utilisateurs de XP/Vista peuvent"
-    set "pshell2.es=Esto está incluido en Windows 7, 8 y 10. Los usuarios de XP/Vista pueden"
-    set "pshell2.it=Questo programma è incluso in Windows 7, 8 e 10. Gli utenti di XP/Vista possono"
-    set "pshell2.de=Dieses Programm ist in Windows 7, 8 und 10 enthalten. XP/Vista-Benutzer können"
-    set "pshell2.ru=Это включено в Windows 7, 8 и 10. Пользователи XP/Vista могут"
-    set "pshell2.zh=Windows 7、8 和 10 包含此组件。XP/Vista 用户可以"
-
-    set "pshell3.en=download it here: %MAG%https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.fr=le télécharger ici : %MAG%https://learn.microsoft.com/fr-fr/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.es=descargarlo aquí: %MAG%https://learn.microsoft.com/es-es/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.it=scaricarlo qui: %MAG%https://learn.microsoft.com/it-it/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.de=es hier herunterladen: %MAG%https://learn.microsoft.com/de-de/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.ru=скачать его здесь: %MAG%https://learn.microsoft.com/ru-ru/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-    set "pshell3.zh=在此下载：%MAG%https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows?view=powershell-7.5%RES%"
-
-    call :elog "%NOK%"
-    call :elog .
-    call :elog "    !pshell1.%LNG%!. !UNACONT.%LNG%!"
-    call :elog "    !pshell2.%LNG%!"
-    call :elog "    !pshell3.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 3
-) else (
-    call :elog "%OK%"
-)
-
-endlocal & set "PWRSHELL=%pwrshell%"
-exit /b
-
-
-:: Check if Python is available and what version it is
-:CheckPythonSystem
-setlocal enabledelayedexpansion
-set "pysystem1.en=Checking for Python installation on the system"
-set "pysystem1.fr=Vérification de l'installation de Python sur le système"
-set "pysystem1.es=Comprobando la instalación de Python en el sistema"
-set "pysystem1.it=Controllo dell'installazione di Python sul sistema"
-set "pysystem1.de=Überprüfung der Python-Installation auf dem System"
-set "pysystem1.ru=Проверка установки Python на системе"
-set "pysystem1.zh=检查系统是否安装 Python"
-
-set "pysystem2.en=Python 2 and 3 are available on the system."
-set "pysystem2.fr=Python 2 et 3 sont disponibles sur le système."
-set "pysystem2.es=Python 2 y 3 están disponibles en el sistema."
-set "pysystem2.it=Python 2 e 3 sono disponibili sul sistema."
-set "pysystem2.de=Python 2 und 3 sind auf dem System verfügbar."
-set "pysystem2.ru=Python 2 и 3 доступны на системе."
-set "pysystem2.zh=系统上可用 Python 2 和 3。"
-
-set "pysystem3.en=Only Python 2 is available on the system."
-set "pysystem3.fr=Seul Python 2 est disponible sur le système."
-set "pysystem3.es=Solo Python 2 disponible en el sistema."
-set "pysystem3.it=Solo Python 2 è disponibile sul sistema."
-set "pysystem3.de=Nur Python 2 ist auf dem System verfügbar."
-set "pysystem3.ru=Только Python 2 доступен на системе."
-set "pysystem3.zh=只有 Python 2 可用于系统。"
-
-set "pysystem4.en=Only Python 3 is available on the system."
-set "pysystem4.fr=Seul Python 3 est disponible sur le système."
-set "pysystem4.es=Solo Python 3 disponible en el sistema."
-set "pysystem4.it=Solo Python 3 è disponibile sul sistema."
-set "pysystem4.de=Nur Python 3 ist auf dem System verfugbar."
-set "pysystem4.ru=Только Python 3 доступен на системе."
-set "pysystem4.zh=只有 Python 3 可用于系统。"
-
-set "pysystem5.en=Python is not available on the system."
-set "pysystem5.fr=Python n'est pas disponible sur le système."
-set "pysystem5.es=Python no disponible en el sistema."
-set "pysystem5.it=Python non disponibile sul sistema."
-set "pysystem5.de=Python ist auf dem System nicht verfugbar."
-set "pysystem5.ru=Python не доступен на системе."
-set "pysystem5.zh=系统上不可用 Python。"
-
-set "pythonv2="
-set "pythonv3="
-set "tmplist=%TEMP%\pylist.txt"
-
-call :elog -n "%EMPTY%" "!pysystem1.%LNG%!..."
-if exist "%SystemRoot%\py.exe" (
-    if exist "%tmplist%" del /f /q "%tmplist%" %DEBUGREDIR%
-    %SystemRoot%\py.exe --list > "%tmplist%"
-    for /f "tokens=1,2 delims=:" %%A in ('%SystemRoot%\System32\findstr.exe /i "V:" "%tmplist%"') do (
-        REM %%B contains major.minor eg: "3.14", "3.9 *", "2.7"
-        for /f "tokens=1,2 delims=." %%M in ("%%B") do (
-            REM %%M = major (eg: "3"), %%N = minor with optional " *" (eg: "14", "9 *")
-            for /f "tokens=1 delims= " %%V in ("%%N") do (
-                REM %%V = minor clean (eg: "14", "9", "7")
-                if "%%M" == "2" (
-                    if "%%V" == "7" (
-                        set "pythonv2=%SystemRoot%\py.exe"
-                        set "pythonv2opts=-V:%%M.%%V -E"
-                    )
-                ) else if "%%M" == "3" (
-                    if %%V GEQ 9 if not defined pythonv3 (
-                        set "pythonv3=%SystemRoot%\py.exe"
-                        set "pythonv3opts=-V:%%M.%%V -E"
-                    )
-                )
-            )
-        )
-    )
-)
-del /f /q "%tmplist%" %DEBUGREDIR%
-
-set "PATH=%SystemDrive%\Python27:%PATH%"
-for /f "delims=" %%A in ('%SystemRoot%\System32\where.exe python.exe 2^>nul') do (
-    if not "%%A" == "" (
-        echo "%%A" | %SystemRoot%\System32\findstr.exe /i "WindowsApps" >nul
-        if errorlevel 1 (
-            if exist "%%A" (
-                for /f "tokens=2 delims= " %%B in ('"%%A" -V 2^>^&1') do (
-                    for /f "tokens=1,2 delims=." %%M in ("%%B") do (
-                        if "%%M" == "2" (
-                            if not defined pythonv2 (
-                                set "pythonv2=%%A"
-                                set "pythonv2opts=-E"
-                            )
-                        ) else if "%%M" == "3" (
-                            if %%N GEQ 9 (
-                                if not defined pythonv3 (
-                                    set "pythonv3=%%A"
-                                    set "pythonv3opts=-E"
-                                )
-                            )
-                        )
-                    )
-                )
-            )
-        )
-    )
-)
-if defined pythonv2 if defined pythonv3 (
-    call :elog "%OK%"
-    call :elog "%INFO% !pysystem2.%LNG%!"
-)
-if defined pythonv2 if not defined pythonv3 (
-    call :elog "%OK%"
-    call :elog "%INFO% !pysystem3.%LNG%!"
-)
-if not defined pythonv2 if defined pythonv3 (
-    call :elog "%OK%"
-    call :elog "%INFO% !pysystem4.%LNG%!"
-)
-if not defined pythonv2 if not defined pythonv3 (
-    call :elog "%SKIP%"
-    call :elog "%INFO% !pysystem5.%LNG%!"
-)
-
-endlocal & set "PYTHONV2=%pythonv2%" & set "PYTHONV3=%pythonv3%" & set "PYTHONV2OPTS=%pythonv2opts%" & set "PYTHONV3OPTS=%pythonv3opts%"
-exit /b
-
-
-:: Check for Python Game
-:CheckPythonGame
-setlocal enabledelayedexpansion
-set "python1.en=Checking if Python Game is available"
-set "python1.fr=Vérification de la disponibilité de Python Jeu"
-set "python1.es=Comprobando la disponibilidad de Python Juego"
-set "python1.it=Controllo della disponibilità di Python Gioco"
-set "python1.de=Python-Spiel verfugen"
-set "python1.ru=Проверка доступности Python-игры"
-set "python1.zh=检查 Python 游戏是否可用"
-
-set "python2.en=Python version:"
-set "python2.fr=Version de Python :"
-set "python2.es=Versión de Python :"
-set "python2.it=Versione di Python :"
-set "python2.de=Python-Version :"
-set "python2.ru=Версия Python :"
-set "python2.zh=Python 版本："
-
-set "python3.en=Cannot locate python directory."
-set "python3.fr=Impossible de localiser le répertoire python."
-set "python3.es=No se puede localizar el directorio de Python."
-set "python3.it=Impossibile localizzare la directory di Python."
-set "python3.de=Python-Verzeichnis kann nicht gefunden werden."
-set "python3.ru=Не удалось найти каталог Python."
-set "python3.zh=找不到 python 目录。"
-
-call :elog -n "%EMPTY%" "!python1.%LNG%!..."
-
-set "pythonhome="
-set "pythonpath="
-set "pythongame="
-:: Doublecheck to avoid issues with Milfania games
-if exist "%WORKDIR%\lib\py3-windows-x86_64\pythonw.exe" if exist "%WORKDIR%\lib\py3-windows-x86_64\python.exe" (
-    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\py3-windows-x86_64"
-    ) else if exist "%WORKDIR%\lib\py3-windows-i686\python.exe" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\py3-windows-i686"
-    )
-) else if exist "%WORKDIR%\lib\py3-windows-i686\python.exe" (
-    <nul set /p=.
-    set "pythonhome=%WORKDIR%\lib\py3-windows-i686"
-)
-if exist "%WORKDIR%\lib\py2-windows-x86_64\python.exe" (
-    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\py2-windows-x86_64"
-    ) else if exist "%WORKDIR%\lib\py2-windows-i686\python.exe" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\py2-windows-i686"
-    )
-) else if exist "%WORKDIR%\lib\py2-windows-i686\python.exe" (
-    <nul set /p=.
-    set "pythonhome=%WORKDIR%\lib\py2-windows-i686"
-)
-if exist "%WORKDIR%\lib\windows-x86_64\python.exe" (
-    if not "%PROCESSOR_ARCHITECTURE%" == "x86" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\windows-x86_64"
-    ) else if exist "%WORKDIR%\lib\windows-i686\python.exe" (
-        <nul set /p=.
-        set "pythonhome=%WORKDIR%\lib\windows-i686"
-    )
-) else if exist "%WORKDIR%\lib\windows-i686\python.exe" (
-    <nul set /p=.
-    set "pythonhome=%WORKDIR%\lib\windows-i686"
-)
-set "pythonpath=%pythonhome%"
-
-:: Set the pynoassert according to "!pythonhome!\Lib".
-if exist "!pythonhome!\Lib" (
-    set "pynoassert=-O"
-) else (
-    set "pynoassert="
-)
-set "pythongame=!pythonhome!\python.exe"
-
-for /f "tokens=2 delims= " %%a in ('"!pythongame!" -V 2^>^&1') do set pythonvers=%%a
-:: Extracting Major and Minor Versions
-for /f "tokens=1,2 delims=." %%b in ("!pythonvers!") do (
-    set pythonmajor=%%b
-    set pythonminor=%%c
-)
-
-set "rpatool_new=n"
-set "unrpyc_new=n"
-:: Priority to Python 3.x if present
-if %pythonmajor% GEQ 3 if exist "%WORKDIR%\lib\python!pythonmajor!.!pythonminor!" (
-    <nul set /p=.
-    set "pythonpath=%WORKDIR%\lib\python!pythonmajor!.!pythonminor!"
-    set "rpatool_new=y"
-    set "unrpyc_new=y"
-    goto :pyend
-)
-
-:: Searching for the latest version of Python 2.x
-if exist "%WORKDIR%\lib\pythonlib!pythonmajor!.!pythonminor!" (
-    <nul set /p=.
-    set "pythonpath=%WORKDIR%\lib\pythonlib!pythonmajor!.!pythonminor!"
-) else if exist "%WORKDIR%\lib\python!pythonmajor!.!pythonminor!" (
-    <nul set /p=.
-    set "pythonpath=%WORKDIR%\lib\python!pythonmajor!.!pythonminor!"
-)
-
-:pyend
-if not exist "%pythonpath%" (
-    call :elog "%NOK%"
-    call :elog .
-    call :elog "    %RED%!python3.%LNG%!%RES%. !UNACONT.%LNG%!"
-    call :elog "    !wdir2.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 3
-) else (
-    set "pythonpath=!pythonhome!;!pythonpath!;!pythonpath!\site-packages"
-    call :elog "%OK%" "!python2.%LNG%! %YEL%%PYTHONVERS%%RES%"
-)
-endlocal & set "PYTHONHOME=%pythonhome%" & set "PYTHONPATH=%pythonpath%" & set "PYTHONGAME=%pythongame%" & set "RPATOOL_NEW=%rpatool_new%" & set "UNRPYC_NEW=%unrpyc_new%" & set "PYTHONVERS=%pythonvers%" & set "PYTHONMAJOR=%pythonmajor%" & set "PYTHONMINOR=%pythonminor%" & set "PYNOASSERT=%pynoassert%"
-exit /b
-
-
-:: Check for Ren'Py version
-:CheckRenpyVersion
-setlocal enabledelayedexpansion
-set "renpyvers1.en=Ren'Py version found:"
-set "renpyvers1.fr=Version Ren'Py trouvée :"
-set "renpyvers1.es=Versión de Ren'Py encontrada:"
-set "renpyvers1.it=Versione Ren'Py rilevata:"
-set "renpyvers1.de=Ren'Py-Version gefunden:"
-set "renpyvers1.ru=Найдена версия Ren'Py:"
-set "renpyvers1.zh=检测到的 Ren'Py 版本 :"
-
-set "renpyvers2.en=Checking Ren'Py version"
-set "renpyvers2.fr=Vérification de la version de Ren'Py"
-set "renpyvers2.es=Comprobando la versión de Ren'Py"
-set "renpyvers2.it=Controllo della versione di Ren'Py"
-set "renpyvers2.de=Überprüfung der Ren'Py-Version"
-set "renpyvers2.ru=Проверка версии Ren'Py"
-set "renpyvers2.zh=检查 Ren'Py 版本"
-
-set "renpyvers3.en=Unable to detect Ren'Py version,"
-set "renpyvers3.fr=Impossible de détecter la version de Ren'Py,"
-set "renpyvers3.es=No se puede detectar la versión de Ren'Py,"
-set "renpyvers3.it=Impossibile rilevare la versione di Ren'Py,"
-set "renpyvers3.de=Unmöglich, die Ren'Py-Version zu erkennen, bitte sicherstellen,"
-set "renpyvers3.ru=Не удалось обнаружить версию Ren'Py, пожалуйста,"
-set "renpyvers3.zh=无法检测 Ren'Py 版本，"
-
-set "renpyvers4.en=please ensure the game is compatible with UnRen."
-set "renpyvers4.fr=es-tu sûr que le jeu est compatible avec UnRen ?"
-set "renpyvers4.es=asegúrese de que el juego sea compatible con UnRen."
-set "renpyvers4.it=assicurati che il gioco sia compatibile con UnRen."
-set "renpyvers4.de=dass das Spiel mit UnRen kompatibel ist."
-set "renpyvers4.ru=убедитесь, что игра совместима с UnRen."
-set "renpyvers4.zh=请确保游戏与 UnRen 兼容。"
-
-setlocal disabledelayedexpansion
-for /f "delims=" %%A in ("%WORKDIR%") do (
-    endlocal
-    cd /d "%%A"
-)
-
-set "detect_renpy_version=%WORKDIR%\detect_renpy_version.py"
->"%detect_renpy_version%.b64" (
-    <nul set /p="IyEvdXNyL2Jpbi9lbnYgcHl0aG9uDQojIC0qLSBjb2Rpbmc6IHV0Zi04IC0qLQ0KaW1wb3J0IG9zDQppbXBvcnQgc3lzDQppbXBvcnQgcmUNCg0KIyAtLS0gMS4gU3RhbmRhcmQgbWV0aG9kOiBpbXBvcnQgcmVucHkgLS0tDQp0cnk6DQogICAgaW1wb3J0IHJlbnB5DQogICAgcHJpbnQocmVucHkudmVyc2lvbl90dXBsZVswXSkNCiAgICBzeXMuZXhpdCgwKQ0KZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICBwYXNzICAjIGZhbGxiYWNrIGJlbG93DQoNCmRlZiBkZXRlY3RfZnJvbV9zY3JpcHRfdmVyc2lvbihnYW1lX2Rpcik6DQogICAgIyAxKSBSZW4nUHkgNy84IDogc2NyaXB0X3ZlcnNpb24udHh0DQogICAgcGF0aCA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgInNjcmlwdF92ZXJzaW9uLnR4dCIpDQogICAgaWYgb3MucGF0aC5pc2ZpbGUocGF0aCk6DQogICAgICAgIHRyeToNCiAgICAgICAgICAgIHdpdGggb3BlbihwYXRoLCAiciIpIGFzIGY6DQogICAgICAgICAgICAgICAgY29udGVudCA9IGYucmVhZCgpLnN0cmlwKCkNCg0KICAgICAgICAgICAgIyBUdXBsZSBmb3JtYXQgOiAoOCwgMSwgMCkNCiAgICAgICAgICAgIG0gPSByZS5zZWFyY2gocidcKFxzKihcZCspXHMqLCcsIGNvbnRlbnQpDQogICAgICAgICAgICBpZiBtOg0KICAgICAgICAgICAgICAgIHJldHVybiBpbnQobS5ncm91cCgxKSkNCg0KICAgICAgICAgICAgIyBTaW1wbGUgZm9ybWF0IDogOC4xLjAgb3UgOA0KICAgICAgICAgICAgbSA9IHJlLm1hdGNoKHInXHMqKFxkKyknLCBjb250ZW50KQ0KICAgICAgICAgICAgaWYgbToNCiAgICAgICAgICAgICAgICByZXR1cm4gaW50KG0uZ3JvdXAoMSkpDQoNCiAgICAgICAgZXhjZXB0IEV4Y2VwdGlvbjoNCiAgICAgICAgICAgIHBhc3MNCg0KICAgICMgMikgUmVuJ1B5IDYgOiByZW5weS92ZXJzaW9uLnB5DQogICAgdmVyc2lvbl9weSA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgInJlbnB5IiwgInZlcnNpb24ucHkiKQ0KICAgIGlmIG9zLnBhdGguaXNmaWxlKHZlcnNpb25fcHkpOg0KICAgICAgICB0cnk6DQogICAgICAgICAgICB3aXRoIG9wZW4odmVyc2lvbl9weSwgInIiKSBhcyBmOg0KICAgICAgICAgICAgICAgIGNvbnRlbnQgPSBmLnJlYWQoKQ0KDQogICAgICAgICAgICAjIHZlcnNpb24gPSAiNi45OS4xNCINCiAgICAgICAgICAgIG0gPSByZS5zZWFyY2gocid2ZXJzaW9uXHMqPVxzKiIoXGQrKScsIGNvbnRlbnQpDQogICAgICAgICAgICBpZiBtOg0KICAgICAgICAgICAgICAgIHJldHVybiBpbnQobS5ncm91cCgxKSkNCg0KICAgICAgICBleGNlcHQgRXhjZXB0aW9uOg0KICAgICAgICAgICAgcGFzcw0KDQogICAgcmV0dXJuIE5vbmUNCg0KDQpkZWYgZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2Rpcik6DQogICAgIiIiDQogICAgUmVhZHMgdGhlIG1hZ2ljIG51bWJlciBvZiAucnB5YyAvIC5ycHltYyBmaWxlcy4NCiAgICBSZW4nUHkgNjogbWFnaWMg4oCcUkVOUFkgUlBDMeKAnSAgLT4gbWFqb3IgNiAoYW5kIHNvbWUgZWFybHkgNykNCiAgICBSZW4nUHkgNzogbWFnaWMg4oCcUkVOUFkgUlBDMuKAnSAgLT4gbWFqb3IgNw0KICAgIFJlbidQeSA4OiBtYWdpYyDigJxSRU5QWSBSUEMy4oCdICB3aXRoIFB5dGhvbiAzIChjYW5ub3QgYmUgZWFzaWx5IGRpc3Rpbmd1aXNoZWQNCiAgICAgICAgICAgICAgICBmcm9tIDcgdXNpbmcgbWFnaWMgYWxvbmUsIG90aGVyIG1ldGhvZHMgYXJlIHVzZWQgdG8gY29tcGxldGUgdGhlIHByb2Nlc3MpDQogICAgTm90ZTogc29tZSBlYXJseSBSZW4nUHkgNyBtYXkgc3RpbGwgdXNlIOKAnFJFTlBZIFJQQzHigJ0gbWFnaWMsIGJ1dCB0aGV5IGFyZSByYXJlIGFuZCB3ZSBwcmlvcml0aXplIHRoZSBtb3JlIGNvbW1vbiBjYXNlLg0KICAgICIiIg0KICAgIG1hZ2ljX21hcCA9IHsNCiAgICAgICAgYiJSRU5QWSBSUEMxIjogNiwNCiAgICAgICAgYiJSRU5QWSBSUEMyIjogNywgICMgY2FuIGFsc28gYmUgOA0KICAgIH0NCiAgICBmb3Igcm9vdCwgZGlycywgZmlsZXMgaW4gb3Mud2FsayhnYW1lX2Rpcik6DQogICAgICAgIGZvciBmbmFtZSBpbiBmaWxlczoNCiAgICAgICAgICAgIGlmIGZuYW1lLmVuZHN3aXRoKCIucnB5YyIpIG9yIGZuYW1lLmVuZHN3aXRoKCIucnB5bWMiKToNCiAgICAgICAgICAgICAgICBmcGF0aCA9IG9zLnBhdGguam9pbihyb290LCBmbmFtZSkNCiAgICAgICAgICAgICAgICB0cnk6DQogICAgICAgICAgICAgICAgICAgIHdpdGggb3BlbihmcGF0aCwgInJiIikgYXMgZjoNCiAgICAgICAgICAgICAgICAgICAgICAgIGhlYWRlciA9IGYucmVhZCgxMCkNCiAgICAgICAgICAgICAgICAgICAgZm9yIG1hZ2ljLCBtYWpvciBpbiBtYWdpY19tYXAuaXRlbXMoKToNCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIGhlYWRlci5zdGFydHN3aXRoKG1hZ2ljKToNCiAgICAgICAgICAgICAgICAgICAgICAgICAgICByZXR1cm4gbWFqb3INCiAgICAgICAgICAgICAgICBleGNlcHQgRXhjZXB0aW9uOg0KICAgICAgICAgICAgICAgICAgICBjb250aW51ZQ0KICAgIHJldHVybiBOb25lDQoNCg0KZGVmIGRldGVjdF9mcm9tX2V4ZWN1dGFibGUoZ2FtZV9kaXIpOg0KICAgICIiIg0KICAgIExvb2sgZm9yIHZlcnNpb24gY2x1ZXMgaW4gdGhlIGV4ZWN1dGFibGVzL2xpYnMgcHJlc2VudA0KICAgIGluIHRoZSBnYW1lIGZvbGRlciAoc3RyaW5ncyDigJw3LuKAnSBvciDigJw4LuKAnSBjbG9zZSB0byDigJxSZW4nUHnigJ0pLg0KICAgICIiIg0KICAgIGJhc2UgPSBvcy5wYXRoLmRpcm5hbWUoZ2FtZV9kaXIpICAjIHBhcmVudCBmb2xkZXIgb2YgdGhlIGdhbWUvIGZvbGRlcg0KICAgIHNlYXJjaF9kaXJzID0gW2Jhc2UsIGdhbWVfZGlyXQ0KICAgIHBhdHRlcm5zID0gWw0KICAgICAgICAocmUuY29tcGlsZShyIlJlbi4/UHlccysoXGQpXC5cZCIpLCBOb25lKSwNCiAgICAgICAgKHJlLmNvbXBpbGUociJyZW5weVtfXC1dKFxkKVwuXGQiKSwgcmUuSUdOT1JFQ0FTRSksDQogICAgXQ0KICAgIGZvciBzZGlyIGluIHNlYXJjaF9kaXJzOg0KICAgICAgICBmb3IgZm5hbWUgaW4gb3MubGlzdGRpcihzZGlyKToNCiAgICAgICAgICAgIGZwYXRoID0gb3MucGF0aC5qb2luKHNkaXIsIGZuYW1lKQ0KICAgICAgICAgICAgaWYgbm90IG9zLnBhdGguaXNmaWxlKGZwYXRoKToNCiAgICAgICAgICAgICAgICBjb250aW51ZQ0KICAgICAgICAgICAgIyBPbmx5IHNtYWxsIHRleHQgb3IgbG9nIGZpbGVzIGFyZSByZWFkLg0KICAgICAgICAgICAgaWYgZm5hbWUuZW5kc3dpdGgoKCIudHh0IiwgIi5sb2ciLCAiLmluaSIsICIuY2ZnIiwgIi5qc29uIikpOg0KICAgICAgICAgICAgICAgIHRyeToNCiAgICAgICAgICAgICAgICAgICAgd2l0aCBvcGVuKGZwYXRoLCAiciIpIGFzIGY6DQogICAgICAgICAgICAgICAgICAgICAgICBjb250ZW50ID0gZi5yZWFkKDQwOTYpDQogICAgICAgICAgICAgICAgICAgIGZvciBwYXQsIGZsYWdzIGluIHBhdHRlcm5zOg0KICAgICAgICAgICAgICAgICAgICAgICAgbSA9IHBhdC5zZWFyY2goY29udGVudCkNCiAgICAgICAgICAgICAgICAgICAgICAgIGlmIG06DQogICAgICAgICAgICAgICAgICAgICAgICAgICAgbWFqb3IgPSBpbnQobS5ncm91cCgxKSkNCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBpZiBtYWpvciBpbiAoNiwgNywgOCk6DQogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIHJldHVybiBtYWpvcg0KICAgICAgICAgICAgICAgIGV4Y2VwdCBFeGNlcHRpb246DQogICAgICAgICAgICAgICAgICAgIHBhc3MNCiAgICByZXR1cm4gTm9uZQ0KDQoNCmRlZiBkZXRlY3RfZnJvbV9hcmNoaXZlKGdhbWVfZGlyKToNCiAgICAiIiINCiAgICBJbnNwZWN0IHRoZSAucnBhIGFyY2hpdmVzIHRvIGRldGVjdCB0aGUgdmVyc2lvbi4NCiAgICBSUEEtMS4wIC0+IFJlbidQeSA2IGVhcmx5DQogICAgUlBBLTIuMCAtPiBSZW4nUHkgNg0KICAgIFJQQS0zLjAgLT4gUmVuJ1B5IDYvNw0KICAgIFJQQU4zLjAgLT4gUmVuJ1B5IDggKG5ldyBuZXV0cm9uIGFyY2hpdmUpDQogICAgWmlYLTEyQSAtPiBSZW4nUHkgOCAobmV3IG5ldXRyb24gYXJjaGl2ZSkNCiAgICBaaVgtMTJCIC0+IFJlbidQeSA4IChuZXcgbmV1dHJvbiBhcmNoaXZlKQ0KICAgICIiIg0KICAgIHJwYV9tYWpvcl9tYXAgPSB7DQogICAgICAgIGIiUlBBLTEuMCI6IDYsDQogICAgICAgIGIiUlBBLTIuMCI6IDYsDQogICAgICAgIGIiUlBBLTMuMCI6IDcsICAgIyBNYXliZSA2IGFzIHdlbGwsIGJ1dCB3ZSdsbCByZWZpbmUgaXQgbGF0ZXIuDQogICAgICAgIGIiUlBBTjMuMCI6IDgsDQogICAgICAgIGIiWmlYLTEyQSI6IDgsDQogICAgICAgIGIiWmlYLTEyQiI6IDgsDQogICAgfQ0KICAgIGZvdW5kID0gTm9uZQ0KICAgIGZvciBmbmFtZSBpbiBvcy5saXN0ZGlyKGdhbWVfZGlyKToNCiAgICAgICAgaWYgbm90IGZuYW1lLmVuZHN3aXRoKCIucnBhIik6DQogICAgICAgICAgICBjb250aW51ZQ0KICAgICAgICBmcGF0aCA9IG9zLnBhdGguam9pbihnYW1lX2RpciwgZm5hbWUpDQogICAgICAgIHRyeToNCiAgICAgICAgICAgIHdpdGggb3BlbihmcGF0aCwgInJiIikgYXMgZjoNCiAgICAgICAgICAgICAgICBoZWFkZXIgPSBmLnJlYWQoOCkNCiAgICAgICAgICAgIGZvciBtYWdpYywgbWFqb3IgaW4gcnBhX21ham9yX21hcC5pdGVtcygpOg0KICAgICAgICAgICAgICAgIGlmIGhlYWRlci5zdGFydHN3aXRoKG1hZ2ljKToNCiAgICAgICAgICAgICAgICAgICAgIyBXZSBrZWVwIHRoZSBoaWdoZXN0IG1ham9yIGZvdW5kLg0KICAgICAgICAgICAgICAgICAgICBpZiBmb3VuZCBpcyBOb25lIG9yIG1ham9yID4gZm91bmQ6DQogICAgICAgICAgICAgICAgICAgICAgICBmb3VuZCA9IG1ham9yDQogICAgICAgIGV4Y2VwdCBFeGNlcHRpb246DQogICAgICAgICAgICBwYXNzDQogICAgcmV0dXJuIGZvdW5kDQoNCg0KZGVmIGRldGVjdF9yZW5weV9tYWpvcihnYW1lX3BhdGgpOg0KICAgICIiIg0KICAgIERldGVjdHMgdGhlIG1ham9yIFJlbidQeSB2ZXJzaW9uICg2LCA3LCBvciA4KSBmcm9tIHRoZSBnYW1lIHBhdGguDQogICAgZ2FtZV9wYXRoIGNhbiBiZSB0aGUgZ2FtZSdzIHJvb3QgZm9sZGVyIG9yIHRoZSDigJxnYW1lL+KAnSBzdWJmb2xkZXIuDQogICAgIiIiDQogICAgIyBOb3JtYWxpemU6IHdlIHdhbnQgdGhlIOKAnGdhbWUv4oCdIGZvbGRlcg0KICAgIGlmIG9zLnBhdGguYmFzZW5hbWUoZ2FtZV9wYXRoKSA9PSAiZ2FtZSI6DQogICAgICAgIGdhbWVfZGlyID0gZ2FtZV9wYXRoDQogICAgZWxzZToNCiAgICAgICAgY2FuZGlkYXRlID0gb3MucGF0aC5qb2luKGdhbWVfcGF0aCwgImdhbWUiKQ0KICAgICAgICBpZiBvcy5wYXRoLmlzZGlyKGNhbmRpZGF0ZSk6DQogICAgICAgICAgICBnYW1lX2RpciA9IGNhbmRpZGF0ZQ0KICAgICAgICBlbHNlOg0KICAgICAgICAgICAgZ2FtZV9kaXIgPSBnYW1lX3BhdGggICMgd2UgdHJ5IGRpcmVjdGx5DQoNCiAgICBpZiBub3Qgb3MucGF0aC5pc2RpcihnYW1lX2Rpcik6DQogICAgICAgIHByaW50KCJFUlJPUjogZGlyZWN0b3J5IG5vdCBmb3VuZDoge30iLmZvcm1hdChnYW1lX2RpcikpDQogICAgICAgIHN5cy5leGl0KDEpDQoNCiAgICAjIDEuIHNjcmlwdF92ZXJzaW9uLnR4dCAocHJpb3JpdHkgYnV0IG9wdGlvbmFsKQ0KICAgIG1ham9yID0gZGV0ZWN0X2Zyb21fc2NyaXB0X3ZlcnNpb24oZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgIHJldHVybiBtYWpvcg0KDQogICAgIyAyLiBBcmNoaXZlcyAucnBhIChSZWxpYWJsZSBzaWduYXR1cmVzIGZvciBSZW4nUHkgOCkNCiAgICBtYWpvciA9IGRldGVjdF9mcm9tX2FyY2hpdmUoZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgICMgUlBBLTMuMCBjYW4gYmUgNiBvciA3OyB3ZSByZWZpbmUgaXQgd2l0aCB0aGUgLnJweWMgZmlsZXMuDQogICAgICAgIGlmIG1ham9yID09IDc6DQogICAgICAgICAgICBycHljX21ham9yID0gZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2RpcikNCiAgICAgICAgICAgIGlmIHJweWNfbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgICAgICAgICAgcmV0dXJuIHJweWNfbWFqb3INCiAgICAgICAgcmV0dXJuIG1ham9yDQoNCiAgICAjIDMuIC5ycHljIGZpbGVzICh2ZXJ5IHJlbGlhYmxlIGZvciBSZW4nUHkgNiBhbmQgN"
-    <nul set /p="ywgYnV0IGRvIG5vdCBkaXN0aW5ndWlzaCBiZXR3ZWVuIDcgYW5kIDgpOg0KICAgIG1ham9yID0gZGV0ZWN0X2Zyb21fcnB5YyhnYW1lX2RpcikNCiAgICBpZiBtYWpvciBpcyBub3QgTm9uZToNCiAgICAgICAgcmV0dXJuIG1ham9yDQoNCiAgICAjIDQuIFRleHQgZmlsZXMgaW4gdGhlIHJvb3QgZm9sZGVyIChtYXkgY29udGFpbiB2ZXJzaW9uIGluZm8sIGVzcGVjaWFsbHkgZm9yIFJlbidQeSA4KToNCiAgICBtYWpvciA9IGRldGVjdF9mcm9tX2V4ZWN1dGFibGUoZ2FtZV9kaXIpDQogICAgaWYgbWFqb3IgaXMgbm90IE5vbmU6DQogICAgICAgIHJldHVybiBtYWpvcg0KDQogICAgcmV0dXJuIE5vbmUNCg0KDQpkZWYgbWFpbigpOg0KICAgIGlmIGxlbihzeXMuYXJndikgPCAyOg0KICAgICAgICBwcmludCgiVXNhZ2U6IHt9IDxnYW1lX3BhdGg+Ii5mb3JtYXQoc3lzLmFyZ3ZbMF0pKQ0KICAgICAgICBzeXMuZXhpdCgxKQ0KDQogICAgZ2FtZV9wYXRoID0gc3lzLmFyZ3ZbMV0NCg0KICAgIG1ham9yID0gZGV0ZWN0X3JlbnB5X21ham9yKGdhbWVfcGF0aCkNCg0KICAgIGlmIG1ham9yIGlzIE5vbmU6DQogICAgICAgIHByaW50KCJFUlJPUjogaW1wb3NzaWJsZSB0byBkZXRlY3QgUmVuJ1B5IHZlcnNpb24gaW4gOiB7fSIuZm9ybWF0KGdhbWVfcGF0aCkpDQogICAgICAgIHN5cy5leGl0KDEpDQoNCiAgICBpZiBtYWpvciBub3QgaW4gKDYsIDcsIDgpOg0KICAgICAgICBwcmludCgiRVJST1I6IHVuZXhwZWN0ZWQgUmVuJ1B5IHZlcnNpb24gZGV0ZWN0ZWQgOiB7fSIuZm9ybWF0KG1ham9yKSkNCiAgICAgICAgc3lzLmV4aXQoMSkNCg0KICAgIHByaW50KG1ham9yKQ0KDQoNCmlmIF9fbmFtZV9fID09ICJfX21haW5fXyI6DQogICAgbWFpbigpDQo="
-)
-
-call :pwsh_exp "!renpyvers2.%LNG%!..." "%detect_renpy_version%"
-if not exist "%detect_renpy_version%" (
-    call :elog "%NOK%"
-    call :elog .
-    call :elog "!FCREATE.%LNG%! %YEL%%detect_renpy_version%%RES%. !UNACONT.%LNG%!"
-    call :elog .
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-    call :exitn 3
-) else (
-    echo "%PYTHONGAME%" %PYNOASSERT% "%detect_renpy_version%" "%WORKDIR%" >> "%UNRENLOG%"
-    "%PYTHONGAME%" %PYNOASSERT% "%detect_renpy_version%" "%WORKDIR%" > "%TEMP%\renpy_version.tmp"
-    set /p renpyversion=<"%TEMP%\renpy_version.tmp"
-    del "%TEMP%\renpy_version.tmp"
-    if not defined RENPYVERSION (
-        call :elog "%NOK%"
-        call :elog .
-        call :elog "    !renpyvers3.%LNG%!"
-        call :elog "    !renpyvers4.%LNG%!. !UNACONT.%LNG%!"
-        call :elog .
-        pause>nul|set /p=".      !ANYKEY.%LNG%!..."
-
-        call :exitn 3
-    ) else (
-        call :elog "%OK%" "!renpyvers1.%LNG%! %YEL%!renpyversion!%RES%"
-    )
-)
-echo del /f /q "%detect_renpy_version%" >> "%UNRENLOG%"
-del /f /q "%detect_renpy_version%" %DEBUGREDIR%
-
-endlocal & set "RENPYVERSION=%renpyversion%"
-exit /b
-
-
-:: elog  —  Enhanced echo with optional no-newline mode
-::
-:: Usage:
-::   call :elog .                         Print an empty line
-::   call :elog "msg"                     Print msg with newline
-::   call :elog "msg" "msg2"              Print msg and msg2 with newline
-::   call :elog -n "module" "msg"         Print [module] msg without newline, store module and msg for next call
-::   call :elog "status"                  After -n: replace [module] with [status], reprint msg, add newline
-::   call :elog "status" "supplement"     After -n: replace [module] with [status], reprint msg and supplement, add newline
-::   call :elog .                         After -n: clear the line and reprint msg alone, without the module
-::
-:: Where module/status is one of: %EMPTY%, %OK%, %NOK%, %SKIP%
-::
-:: ANSI codes are stripped when writing to the log file.
-:elog
-setlocal EnableDelayedExpansion
-(
-    setlocal enabledelayedexpansion
-    set "arg2=%~2"
-    set "arg2=!arg2:(=^(!"
-    set "arg2=!arg2:)=^)!"
-    if "%DEBUGLEVEL%" GEQ 1 echo arg2=!arg2! >> "%UNRENLOG%"
-    endlocal
-)
-if "%~1" == "-n" (
-    <nul set /p="[2K[1000D%~2 %~3"
-    endlocal & set "PREVMOD=%~2" & set "PREVMSG=%~3"
-    goto :eof
-)
-
-set "msg=%~1"
-set "msg2=%~2"
-
-:: Calculation of cleanmsg (without ANSI codes)
-if defined PREVMOD (
-    if defined msg2 (
-        set "cleanmsg=%~1 %PREVMSG% %~2"
-    ) else (
-        set "cleanmsg=%~1 %PREVMSG%"
-    )
-) else (
-    if defined msg2 (
-        set "cleanmsg=%~1 %~2"
-    ) else (
-        set "cleanmsg=%~1"
-    )
-)
-
-:: Strip ANSI codes from cleanmsg
-setlocal EnableDelayedExpansion
-for %%C in (GRY RED ORG GRE YEL MAG CYA RES) do (
-    call set "cleanmsg=%%cleanmsg:!%%C!=%%"
-)
-
-:: Console display
-if "!msg!" == "." (
-    if defined PREVMOD (
-        <nul set /p="[2K[1000D!PREVMSG!"
-        echo.
-        if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
-    ) else (
-        echo.
-        if exist "%UNRENLOG%" >> "%UNRENLOG%" echo.
-    )
-    endlocal & endlocal & set "PREVMOD=" & set "PREVMSG="
-    goto :eof
-)
-
-if defined PREVMOD (
-    if defined msg2 (
-        <nul set /p="[2K[1000D!msg! !PREVMSG! !msg2!"
-    ) else (
-        <nul set /p="[2K[1000D!msg! !PREVMSG!"
-    )
-    echo.
-    if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
-    endlocal & endlocal & set "PREVMOD=" & set "PREVMSG="
-    goto :eof
-)
-
-if defined msg2 (
-    echo !msg! !msg2!
-) else (
-    echo !msg!
-)
-if exist "%UNRENLOG%" >> "%UNRENLOG%" echo !cleanmsg!
-endlocal & endlocal & set "PREVMOD=" & set "PREVMSG="
-exit /b
-
-
-:: Auto centering message
-:center
-setlocal Enabledelayedexpansion
-set "msg=%~1"
-
-:: Strip color variables for logging
-set "cleanmsg=%msg%"
-for %%C in (GRY RED ORG GRE YEL MAG CYA RES) do (
-    call set "cleanmsg=%%cleanmsg:!%%C!=%%"
-)
-
-set "len=0"
-for /l %%i in (0,1,300) do (
-    if "!cleanmsg:~%%i,1!"=="" (
-        set "len=%%i"
-        goto :len_done
-    )
-)
-
-:len_done
-:: Calculating left padding
-set /a pad=(%NEW_COLS% - len) / 2
-if !pad! LSS 0 set "pad=0"
-
-:: Space Design
-set "spaces="
-for /l %%i in (1,1,!pad!) do set "spaces=!spaces! "
-
-echo(!spaces!!msg!
-
-endlocal
-exit /b
-
-
-:: Call :exitn for cleanup only or goto :exitn for ending script
-:exitn
-set "val=%~1"
-
-if exist "%TEMP%\b64decode.py" (
-    echo del /f /q "%TEMP%\b64decode.py" >> "%UNRENLOG%"
-    del /f /q "%TEMP%\b64decode.py" %DEBUGREDIR%
-)
-if exist "%TEMP%\choiceEx.py" (
-    echo del /f /q "%TEMP%\choiceEx.py" >> "%UNRENLOG%"
-    del /f /q "%TEMP%\choiceEx.py" %DEBUGREDIR%
-)
-
-(
-    echo === Variables ===
-    set
-    echo === Variables ===
-)
-
-:: Restore modified configuration and we exit with the appropriate code
-"%SystemRoot%\System32\chcp.com" %OLD_CP% %DEBUGREDIR%
-
-:: Restore original console mode
-if not defined WT_SESSION (
-    echo "%SystemRoot%\System32\mode.com" con: cols=%ORIG_COLS% lines=%ORIG_LINES% >> "%UNRENLOG%"
-    "%SystemRoot%\System32\mode.com" con: cols=%ORIG_COLS% lines=%ORIG_LINES% %DEBUGREDIR%
-)
-
-:: Remove old bug entries
-%REGEXE% delete "HKCU\Console\MyScript" /f %DEBUGREDIR%
-%REGEXE% delete "HKCU\Console\UnRen-forall.bat" /f %DEBUGREDIR%
-
-if defined val endlocal & exit !val!
-
-endlocal & exit 0

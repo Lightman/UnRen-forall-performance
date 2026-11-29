@@ -1,7 +1,7 @@
 @echo off
 
-:: Version 1.5 11/28/2026
-:: Configuration file for all UnRen-*.bat scripts (UnRen-forall.bat, UnRen-legacy.bat, UnRen-current.bat, UnRen-current_styles_mod.bat)
+:: Version 1.6 11/29/2026
+:: Configuration file for all UnRen-*.bat scripts (UnRen-forall.bat, UnRen-legacy.bat, UnRen-current.bat)
 ::
 :: NOTE: Lines starting with "::" are comments (ignored by UnRen).
 :: To enable a commented-out setting (e.g., ::set "VAR=val"), remove the leading "::" so it starts with "set".
@@ -73,18 +73,19 @@ set "MDEFS=acefg"
 :: under MDEFS above (e.g., set "MDEFS2=12acefg" to unpack, decompile, and
 :: install the standard quality-of-life scripts in one press of Enter), plus:
 ::   n = Disable the Ren'Py AppData sync folder [unren-nsync.rpy]
-::   p = Download/install a custom add-on from a URL or local path
-::   r = Restore original files from .org backups (*.rpa.org, *.rpy.org, *.rpyc.org)
-::   s = Delete all .org backup files created by UnRen
+::   o = Change the game directory (WORKDIR) or extract directory (EXTRACTDIR)
+::   p = Download/install a custom add-on from a .zip file or folder (URL or local path)
+::   r = Restore original files from .org backups (*.*.org)
+::   s = Delete all .org backup files created by UnRen (*.*.org)
 ::   z = Scrub your Windows username from the UnRen log file
 set "MDEFS2=12"
 
 :: ============================================================================
 :: 4. PROMPT TIMEOUT DURATION (CTIME)
 :: ============================================================================
-:: Timeout (in seconds) for interactive confirmation prompts during extraction,
-:: decompilation, and updates (e.g., whether to delete RPA files, unpack all or
-:: select archives, or overwrite existing RPY files).
+:: Timeout (in seconds) for interactive confirmation prompts during extraction
+:: and decompilation (e.g., whether to delete RPA files, unpack all or select
+:: archives, or overwrite existing RPY files).
 :: When the timer expires without user input, UnRen automatically proceeds with
 :: the safe default choice for that prompt.
 :: Valid range: 1 to 99 (cannot be set to 0; script built-in default is 5).
@@ -97,7 +98,7 @@ set "CTIME=2"
 :: Text Box Mod by Penfold Mole"), which is distributed as a .7z archive.
 :: Built-in default: %ProgramFiles%\7-Zip\7z.exe
 :: Uncomment and adjust if 7-Zip is installed in a non-standard directory.
-::set "_7ZIPLOC=!ProgramFiles!\7-Zip\7z.exe"
+::set "_7ZIPLOC=%ProgramFiles%\7-Zip\7z.exe"
 
 :: ============================================================================
 :: 6. PROCESS ALL FILES AUTOMATICALLY (PROCESSALL)
