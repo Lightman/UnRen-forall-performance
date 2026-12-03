@@ -2080,6 +2080,9 @@ exit /b
 :: Call :exitn for cleanup only or goto :exitn for ending script
 :exitn
 set "val=%~1"
+set "_ec="
+if defined val for /f "delims=0123456789" %%A in ("!val!") do set "_ec=1"
+if defined _ec set "val="
 
 if exist "%TEMP%\b64decode.py" (
     echo del /f /q "%TEMP%\b64decode.py" >> "%UNRENLOG%"

@@ -273,16 +273,34 @@ FORALL_POST_INIT = (
 
 CURRENT_RENPY_GUARD = (
     ":: Check to ensure you are using the correct UnRen version\r\n"
-    "if !renpyversion! LEQ 7 (\r\n"
-    "    call :elog .\r\n"
-    "    call :elog .\r\n"
-    '    call :elog "!renpyvers5.%LNG%!"\r\n'
-    "    call :elog .\r\n"
-    '    if /i "!_noexit!" == "--noexit" endlocal & exit /b 1\r\n'
-    '    pause>nul|set /p=".\x08      !ANYKEY.%LNG%!..."\r\n'
+    "if !renpyversion! GEQ 8 goto :_renpy_guard_ok\r\n"
+    'if not exist "!SCRIPTDIR!UnRen-legacy.bat" goto :_renpy_guard_missing\r\n'
+    'set "renpyvers7.en=Ren\'Py !renpyversion! detected. Launching UnRen-legacy.bat automatically..."\r\n'
+    'set "renpyvers7.fr=Ren\'Py !renpyversion! détecté. Lancement automatique de UnRen-legacy.bat..."\r\n'
+    'set "renpyvers7.es=Ren\'Py !renpyversion! detectado. Iniciando UnRen-legacy.bat automáticamente..."\r\n'
+    'set "renpyvers7.it=Ren\'Py !renpyversion! rilevato. Avvio automatico di UnRen-legacy.bat..."\r\n'
+    'set "renpyvers7.de=Ren\'Py !renpyversion! erkannt. UnRen-legacy.bat wird automatisch gestartet..."\r\n'
+    'set "renpyvers7.ru=Обнаружен Ren\'Py !renpyversion!. Автоматический запуск UnRen-legacy.bat..."\r\n'
+    'set "renpyvers7.zh=检测到 Ren\'Py !renpyversion!。正在自动启动 UnRen-legacy.bat..."\r\n'
+    "call :elog .\r\n"
+    'call :elog "%INFO% !renpyvers7.%LNG%!"\r\n'
+    'set "_legacy_dbg="\r\n'
+    'if %DEBUGLEVEL% EQU 1 set "_legacy_dbg=-d"\r\n'
+    'if %DEBUGLEVEL% EQU 2 set "_legacy_dbg=-dd"\r\n'
+    'if defined OLD_CP "%SystemRoot%\\System32\\chcp.com" %OLD_CP% >nul\r\n'
+    'endlocal & set "EXTRACTDIR=" & set "OLDREG=" & set "ALREADYCREATED=" & set "MTITLE1.en=" & set "_legacy_dbg=%_legacy_dbg%"\r\n'
+    'call "!SCRIPTDIR!UnRen-legacy.bat" --norelaunch "!WORKDIR!" !_legacy_dbg!\r\n'
+    "goto :exitn\r\n"
+    ":_renpy_guard_missing\r\n"
+    "call :elog .\r\n"
+    "call :elog .\r\n"
+    'call :elog "!renpyvers5.%LNG%!"\r\n'
+    "call :elog .\r\n"
+    'if /i "!_noexit!" == "--noexit" endlocal & exit /b 1\r\n'
+    'pause>nul|set /p=".\x08      !ANYKEY.%LNG%!..."\r\n'
     "\r\n"
-    "    call :exitn 3\r\n"
-    ")\r\n"
+    "call :exitn 3\r\n"
+    ":_renpy_guard_ok\r\n"
 )
 
 LEGACY_RENPY_GUARD = (

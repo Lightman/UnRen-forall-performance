@@ -1948,16 +1948,34 @@ set "renpyvers6.de=Sie haben %SCRIPTNAME% gestartet, aber Ren'Py %renpyversion% 
 set "renpyvers6.ru=Вы запустили %SCRIPTNAME%, но найден Ren'Py %renpyversion%. Пожалуйста, используйте UnRen-current.bat вместо этого."
 set "renpyvers6.zh=您已启动 %SCRIPTNAME% 但检测到 Ren'Py %renpyversion%。请改用 UnRen-current.bat。"
 :: Check to ensure you are using the correct UnRen version
-if !renpyversion! LEQ 7 (
-    call :elog .
-    call :elog .
-    call :elog "!renpyvers5.%LNG%!"
-    call :elog .
-    if /i "!_noexit!" == "--noexit" endlocal & exit /b 1
-    pause>nul|set /p=".      !ANYKEY.%LNG%!..."
+if !renpyversion! GEQ 8 goto :_renpy_guard_ok
+if not exist "!SCRIPTDIR!UnRen-legacy.bat" goto :_renpy_guard_missing
+set "renpyvers7.en=Ren'Py !renpyversion! detected. Launching UnRen-legacy.bat automatically..."
+set "renpyvers7.fr=Ren'Py !renpyversion! détecté. Lancement automatique de UnRen-legacy.bat..."
+set "renpyvers7.es=Ren'Py !renpyversion! detectado. Iniciando UnRen-legacy.bat automáticamente..."
+set "renpyvers7.it=Ren'Py !renpyversion! rilevato. Avvio automatico di UnRen-legacy.bat..."
+set "renpyvers7.de=Ren'Py !renpyversion! erkannt. UnRen-legacy.bat wird automatisch gestartet..."
+set "renpyvers7.ru=Обнаружен Ren'Py !renpyversion!. Автоматический запуск UnRen-legacy.bat..."
+set "renpyvers7.zh=检测到 Ren'Py !renpyversion!。正在自动启动 UnRen-legacy.bat..."
+call :elog .
+call :elog "%INFO% !renpyvers7.%LNG%!"
+set "_legacy_dbg="
+if %DEBUGLEVEL% EQU 1 set "_legacy_dbg=-d"
+if %DEBUGLEVEL% EQU 2 set "_legacy_dbg=-dd"
+if defined OLD_CP "%SystemRoot%\System32\chcp.com" %OLD_CP% >nul
+endlocal & set "EXTRACTDIR=" & set "OLDREG=" & set "ALREADYCREATED=" & set "MTITLE1.en=" & set "_legacy_dbg=%_legacy_dbg%"
+call "!SCRIPTDIR!UnRen-legacy.bat" --norelaunch "!WORKDIR!" !_legacy_dbg!
+goto :exitn
+:_renpy_guard_missing
+call :elog .
+call :elog .
+call :elog "!renpyvers5.%LNG%!"
+call :elog .
+if /i "!_noexit!" == "--noexit" endlocal & exit /b 1
+pause>nul|set /p=".      !ANYKEY.%LNG%!..."
 
-    call :exitn 3
-)
+call :exitn 3
+:_renpy_guard_ok
 endlocal & set "RENPYVERSION=%renpyversion%"
 exit /b 0
 
@@ -2080,6 +2098,9 @@ exit /b
 :: Call :exitn for cleanup only or goto :exitn for ending script
 :exitn
 set "val=%~1"
+set "_ec="
+if defined val for /f "delims=0123456789" %%A in ("!val!") do set "_ec=1"
+if defined _ec set "val="
 
 if exist "%TEMP%\b64decode.py" (
     echo del /f /q "%TEMP%\b64decode.py" >> "%UNRENLOG%"
