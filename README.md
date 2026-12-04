@@ -10,14 +10,11 @@ Original UnRen script creation and maintenance credits go to **JoeLurmel**, **Sa
 ## Quick Start
 
 1. Download the repository files (keep `UnRen-cfg.txt` in the same folder as the `.bat` scripts if you want custom defaults).
-2. Run **`UnRen-current.bat`** (Ren'Py 8+), **`UnRen-legacy.bat`** (Ren'Py ≤ 7), or **`UnRen-forall.bat`** (auto-detects version):
+2. Run **`UnRen-current.bat`** (Ren'Py 8+; automatically hands off to **`UnRen-legacy.bat`** if Ren'Py ≤ 7 is detected), **`UnRen-legacy.bat`** (Ren'Py ≤ 7), or **`UnRen-forall.bat`** (auto-detects version):
    * **Option A:** Place the `.bat` file in the game's root folder (the folder containing `game/` and the game `.exe`) and double-click it.
    * **Option B:** Run the script from anywhere and drag & drop the game folder into the console window.
    * **Option C (Right-Click Menu):** Run option **`+`** from the script menu to add **Run UnRen** to the Windows Explorer folder context menu (use **`-`** to remove it).
 3. Enter one or more option keys (for example `12` or `12acefg`), or press **Enter** to run the configured default sequence.
-
-> [!TIP]
-> Custom Screen Language (`SL`) displayable auto-registration (`renpy.register_sl_displayable`) is built directly into **`UnRen-current.bat`** and **`UnRen-legacy.bat`** and runs automatically—no separate `styles_mod` script is needed.
 
 ---
 
@@ -25,7 +22,7 @@ Original UnRen script creation and maintenance credits go to **JoeLurmel**, **Sa
 
 | Path | Purpose |
 | :--- | :--- |
-| **`UnRen-current.bat`** | High-performance toolkit for modern Ren'Py games (Ren'Py 8+, Python 3, `unrpyc` v2.0.4). |
+| **`UnRen-current.bat`** | High-performance toolkit for modern Ren'Py games (Ren'Py 8+, Python 3, `unrpyc` v2.0.4). Automatically launches `UnRen-legacy.bat` if Ren'Py ≤ 7 is detected. |
 | **`UnRen-legacy.bat`** | High-performance toolkit for legacy Ren'Py games (Ren'Py ≤ 7, Python 2, `unrpyc` v1.3.2). |
 | **`UnRen-forall.bat`** | All-in-one launcher that detects the Ren'Py version and invokes the matching script, plus version-independent tweaks. |
 | **`UnRen-cfg.txt`** | Optional configuration file loaded from the script's directory to customize language, defaults, and automation flags. |
@@ -60,6 +57,7 @@ Original UnRen script creation and maintenance credits go to **JoeLurmel**, **Sa
 ### 4. Path Safety, Auto-Detection & Clean Offline Operation
 * **Special characters in folder names:** Safely handles parentheses, `&`, and `!` in game paths via delayed expansion, flat `goto` guards, and safe PowerShell `Start-Process -Verb RunAs` escaping.
 * **Automatic subfolder detection:** If launched in a wrapper folder (e.g. after extracting an archive), automatically searches 1–2 levels deep for `game/`, `lib/`, or `renpy/` with zero extra process spawns.
+* **Automatic legacy handoff:** If `UnRen-current.bat` detects a Ren'Py < 8 game (at startup or when switching directories via option `o`) and `UnRen-legacy.bat` is in the same folder, it automatically launches `UnRen-legacy.bat` in the same terminal window with the detected game path and debug flags preserved.
 * **Offline & non-invasive:** Dead auto-updater routines and console font/registry tweaks have been removed so your scripts and console font settings are never modified automatically. Explicit user-triggered mod downloads (`h`–`k`, `p`) enforce TLS 1.2.
 * **Complete backup handling:** Option `r` (restore) and option `s` (delete backups) cover `*.*.org` so custom archive backups (`.jas.org`, `.arc.org`, etc.) and `.rpym.org` are handled alongside `.rpa.org`/`.rpy.org`/`.rpyc.org`.
 
