@@ -282,15 +282,14 @@ def worker_common(arg_tup):
     args, filename = arg_tup
     context = Context()
 
-    if args.translator:
-        args.translator = pickle_loads(args.translator)
+    translator = pickle_loads(args.translator) if args.translator else None
 
     try:
         decompile_rpyc(
             filename, context, overwrite=args.clobber, try_harder=args.try_harder,
             dump=args.dump, no_pyexpr=args.no_pyexpr, comparable=args.comparable,
             init_offset=args.init_offset, sl_custom_names=args.sl_custom_names,
-            translator=args.translator)
+            translator=translator)
 
     except Exception as e:
         context.set_error(e)
