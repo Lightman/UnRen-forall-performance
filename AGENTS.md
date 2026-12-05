@@ -49,6 +49,7 @@ Standard workflow for any change:
     │       └── launcher_tail.bat# :check_all_files + :finish
     └── payloads/
         ├── python/              # Embedded standalone Python scripts
+        │   ├── check_rpa_space.py
         │   ├── choiceEx.py
         │   ├── detect_renpy_version.py
         │   ├── detect_rpa_ext.py
@@ -132,6 +133,7 @@ In `shared/tweaks.bat` and `shared/tools_reg.bat`, actions end with `{{RETURN}}`
 * **Option `1` and Option `5` (`1 + 2`):** Use fast multi-threaded `rpatool` (`rpatool_py*_fast.py`) with automatic fallback to `altrpatool.py` on exit code `2` or modified archives.
 * **Option `3`:** Dedicated to `renpy.loader` (`rpatool_py*_loader.py`).
 * **Option `7`:** Uses `altrpatool.py` directly.
+* **Pre-unpack disk space check & ENOSPC recovery (`extract_rpa.bat` + all 5 RPA extractors):** Runs `check_rpa_space.py` before extraction (or per selected file in `S` mode) to estimate unpacked size and warn/offer delete-after-extraction when that fits. During extraction, all 5 extractors catch `ENOSPC` / `winerror` `112`/`39`, pause cleanly for `Y` (resume) or `N` (rollback newly created files/dirs, listing remaining created folders if cleanup is partial), and exit with code `28` so `extract_rpa.bat` preserves original archives and aborts remaining work.
 * **Options `2`, `4`, `5`, `6`:** Run embedded `unrpyc` with `--unren` single-invocation batch streaming across `game/` (supports `.rpyc` and `.rpymc`, always-on `auto_discover_sl_displayables()`, exits `1` on any per-file error).
 
 ---
@@ -146,7 +148,7 @@ In `shared/tweaks.bat` and `shared/tools_reg.bat`, actions end with `{{RETURN}}`
 4. **Raw control bytes (`0x1B` and `0x08`):**
    * ANSI color definitions in `shared/bootstrap.bat` rely on literal `0x1B` (ESC) bytes (16 total).
    * Interactive prompts like `pause>nul|set /p=".\x08      !ANYKEY.%LNG%!..."` rely on literal `0x08` (BS) bytes. Never strip control characters or re-save `.bat` templates with LF or UTF-8 BOM.
-5. **Python 2.7 compatibility:** Any code executed by `UnRen-legacy.bat` (`rpatool_py2_*.py`, `altrpatool.py`, `choiceEx.py`, `detect_renpy_version.py`, `detect_rpa_ext.py`, `detect_rpyc_version.py`, and all of `src/payloads/unrpyc/v1.3.2/`) MUST run cleanly on Python 2.7 as well as Python 3. Keep `from __future__ import print_function` and avoid Py3-only syntax or stdlib modules (`pathlib`, f-strings, `subprocess.run`, type annotations).
+5. **Python 2.7 compatibility:** Any code executed by `UnRen-legacy.bat` (`rpatool_py2_*.py`, `altrpatool.py`, `check_rpa_space.py`, `choiceEx.py`, `detect_renpy_version.py`, `detect_rpa_ext.py`, `detect_rpyc_version.py`, and all of `src/payloads/unrpyc/v1.3.2/`) MUST run cleanly on Python 2.7 as well as Python 3. Keep `from __future__ import print_function` and avoid Py3-only syntax or stdlib modules (`pathlib`, f-strings, `subprocess.run`, type annotations).
 6. **Custom SL displayables (`sl2decompiler.py`):** Both `v2.0.4/sl2decompiler.py` and `v1.3.2/sl2decompiler.py` carry a fix guarding `nameAndChildren is not None` and `getattr(ast.displayable, '__name__', None)` so unregistered displayables do not raise `TypeError` when `sl_custom_names` is populated. Preserve this fix when syncing upstream `unrpyc`.
 7. **Archive detection, `0x52_URM.rpa`, and backups:**
    * `detect_rpa_ext.py` unions `renpy.loader.archive_handlers` with a recursive magic-byte scan (`RPA-`, `RWA-`, `SVAC-`, `.jas`) and excludes `0x52_URM.rpa`.

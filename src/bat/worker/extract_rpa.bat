@@ -18,6 +18,18 @@ if "%LNG%" == "en" (
     set "extm17.en=Do you want to unpack the RPA archive:"
     set "extm23.en=Extension found:"
     set "extm27.en=Creating RPA archive detection script"
+    set "extm28.en=Extraction cancelled (not enough disk space)."
+    set "extm29.en=Press any key to return to the menu"
+    set "extm30.en=Checking available disk space"
+    set "extm31.en=Not enough free disk space on drive"
+    set "extm32.en=Free:"
+    set "extm33.en=Needed:"
+    set "extm34.en=Deleting RPA archives after extraction requires only"
+    set "extm35.en=which fits in available disk space."
+    set "extm36.en=Switch to deleting RPA archives after extraction and continue?"
+    set "extm37.en=Do you still want to continue?"
+    set "extm38.en=all archives"
+    set "extm39.en=biggest archive:"
 ) else if "%LNG%" == "fr" (
     set "extm1.fr=Supprimer les archives RPA après extraction ? Entrer [O/N] (par défaut N) : "
     set "extm2.fr=Les archives RPA seront renommées avec l'extension .org."
@@ -36,6 +48,18 @@ if "%LNG%" == "en" (
     set "extm17.fr=Voulez-vous décompresser l'archive RPA :"
     set "extm23.fr=Extension trouvée :"
     set "extm27.fr=Création du script de détection des archives RPA"
+    set "extm28.fr=Extraction annulée (espace disque insuffisant)."
+    set "extm29.fr=Appuyez sur une touche pour revenir au menu"
+    set "extm30.fr=Vérification de l'espace disque disponible"
+    set "extm31.fr=Espace disque insuffisant sur le lecteur"
+    set "extm32.fr=Libre :"
+    set "extm33.fr=Requis :"
+    set "extm34.fr=La suppression des archives RPA après extraction ne nécessite que"
+    set "extm35.fr=ce qui suffit pour l'espace disque disponible."
+    set "extm36.fr=Activer la suppression des archives RPA après extraction et continuer ?"
+    set "extm37.fr=Voulez-vous quand même continuer ?"
+    set "extm38.fr=toutes les archives"
+    set "extm39.fr=plus grosse archive :"
 ) else if "%LNG%" == "es" (
     set "extm1.es=¿Eliminar los archivos RPA después de la extracción? Ingrese [S/N] (predeterminado N): "
     set "extm2.es=Los archivos RPA se renombrarán con la extensión .org."
@@ -54,6 +78,18 @@ if "%LNG%" == "en" (
     set "extm17.es=¿Quieres descomprimir el archivo RPA:"
     set "extm23.es=Extensión encontrada:"
     set "extm27.es=Creando script de detección de archivos RPA"
+    set "extm28.es=Extracción cancelada (no hay suficiente espacio en disco)."
+    set "extm29.es=Presione cualquier tecla para volver al menú"
+    set "extm30.es=Comprobando el espacio libre en disco"
+    set "extm31.es=No hay suficiente espacio libre en la unidad"
+    set "extm32.es=Libre:"
+    set "extm33.es=Necesario:"
+    set "extm34.es=Eliminar los archivos RPA después de la extracción requiere solo"
+    set "extm35.es=lo cual cabe en el espacio disponible."
+    set "extm36.es=¿Cambiar a eliminar los archivos RPA después de la extracción y continuar?"
+    set "extm37.es=¿Aún desea continuar?"
+    set "extm38.es=todos los archivos"
+    set "extm39.es=archivo más grande:"
 ) else if "%LNG%" == "it" (
     set "extm1.it=Rimuovere gli archivi RPA dopo l'estrazione? Inserisci [S/N] (predefinito N): "
     set "extm2.it=Gli archivi RPA verranno rinominati con estensione .org."
@@ -72,6 +108,18 @@ if "%LNG%" == "en" (
     set "extm17.it=Vuoi decomprimere l'archivio RPA:"
     set "extm23.it=Estensione trovata:"
     set "extm27.it=Creazione dello script di rilevamento degli archivi RPA"
+    set "extm28.it=Estrazione annullata (spazio su disco insufficiente)."
+    set "extm29.it=Premere un tasto per tornare al menu"
+    set "extm30.it=Controllo dello spazio disponibile su disco"
+    set "extm31.it=Spazio libero insufficiente sull'unità"
+    set "extm32.it=Libero:"
+    set "extm33.it=Necessario:"
+    set "extm34.it=Eliminare gli archivi RPA dopo l'estrazione richiede solo"
+    set "extm35.it=che rientra nello spazio disponibile."
+    set "extm36.it=Passare all'eliminazione degli archivi RPA dopo l'estrazione e continuare?"
+    set "extm37.it=Vuoi continuare comunque?"
+    set "extm38.it=tutti gli archivi"
+    set "extm39.it=archivio più grande:"
 ) else if "%LNG%" == "de" (
     set "extm1.de=RPA-Archive nach der Extraktion entfernen? Geben Sie [Y/N] ein (Standard N): "
     set "extm2.de=RPA-Archive werden mit der Erweiterung .org umbenannt."
@@ -90,6 +138,18 @@ if "%LNG%" == "en" (
     set "extm17.de=Möchten Sie das RPA-Archiv entpacken:"
     set "extm23.de=Erweiterung gefunden:"
     set "extm27.de=Erstellen des Skripts zur Erkennung von RPA-Archiven"
+    set "extm28.de=Extraktion abgebrochen (nicht genügend Speicherplatz)."
+    set "extm29.de=Drücken Sie eine beliebige Taste, um zum Menü zurückzukehren"
+    set "extm30.de=Überprüfung des verfügbaren Speicherplatzes"
+    set "extm31.de=Nicht genügend freier Speicherplatz auf Laufwerk"
+    set "extm32.de=Frei:"
+    set "extm33.de=Benötigt:"
+    set "extm34.de=Das Löschen der RPA-Archive nach der Extraktion benötigt nur"
+    set "extm35.de=was für den verfügbaren Speicherplatz ausreicht."
+    set "extm36.de=Zum Löschen der RPA-Archive nach der Extraktion wechseln und fortfahren?"
+    set "extm37.de=Möchten Sie trotzdem fortfahren?"
+    set "extm38.de=alle Archive"
+    set "extm39.de=größtes Archiv:"
 ) else if "%LNG%" == "ru" (
     set "extm1.ru=Удалить архивы RPA после извлечения? Введите [Y/N] (по умолчанию N): "
     set "extm2.ru=Архивы RPA будут переименованы с расширением .org."
@@ -108,6 +168,18 @@ if "%LNG%" == "en" (
     set "extm17.ru=Вы хотите распаковать архив RPA:"
     set "extm23.ru=Найдено расширение:"
     set "extm27.ru=Создание скрипта для определения архивов RPA"
+    set "extm28.ru=Извлечение отменено (недостаточно места на диске)."
+    set "extm29.ru=Нажмите любую клавишу для возврата в меню"
+    set "extm30.ru=Проверка свободного места на диске"
+    set "extm31.ru=Недостаточно свободного места на диске"
+    set "extm32.ru=Свободно:"
+    set "extm33.ru=Требуется:"
+    set "extm34.ru=Удаление архивов RPA после извлечения потребует лишь"
+    set "extm35.ru=этого достаточно для свободного места на диске."
+    set "extm36.ru=Включить удаление архивов RPA после извлечения и продолжить?"
+    set "extm37.ru=Вы всё равно хотите продолжить?"
+    set "extm38.ru=все архивы"
+    set "extm39.ru=самый большой архив:"
 ) else if "%LNG%" == "zh" (
     set "extm1.zh=提取后是否删除 RPA 存档？输入 [Y/N]（默认 N）："
     set "extm2.zh=RPA 存档将被重命名为 .org 扩展名。"
@@ -126,6 +198,18 @@ if "%LNG%" == "en" (
     set "extm17.zh=是否要解包 RPA 存档："
     set "extm23.zh=找到扩展名："
     set "extm27.zh=正在创建 RPA 存档检测脚本"
+    set "extm28.zh=提取已取消（磁盘空间不足）。"
+    set "extm29.zh=按任意键返回菜单"
+    set "extm30.zh=正在检查可用磁盘空间"
+    set "extm31.zh=驱动器可用磁盘空间不足："
+    set "extm32.zh=可用："
+    set "extm33.zh=约需："
+    set "extm34.zh=提取后删除 RPA 存档仅需约"
+    set "extm35.zh=可用磁盘空间足够。"
+    set "extm36.zh=是否切换为提取后删除 RPA 存档并继续？"
+    set "extm37.zh=是否仍要继续？"
+    set "extm38.zh=所有存档"
+    set "extm39.zh=最大存档："
 )
 
 setlocal disabledelayedexpansion
@@ -140,6 +224,9 @@ call :DisplayVars "RPA extract phase"
 set "rpaExt="
 set "foundExts="
 set "file_found="
+set "_enospc_abort="
+set "_enospc_pause="
+set "check_rpa_space="
 call :elog .
 set "detect_rpa_ext=%WORKDIR%\detect_rpa_ext.py"
 >"%detect_rpa_ext%.b64" (
@@ -272,6 +359,119 @@ if /i "%extans%" == "s" (
     call :elog "    %YEL%!extm6.%LNG%!%RES%"
 )
 
+:: Pre-unpack disk space check
+set "check_rpa_space=%WORKDIR%\check_rpa_space.py"
+>"%check_rpa_space%.b64" (
+{{B64:python/check_rpa_space.py|    }}
+)
+call :elog .
+call :pwsh_exp "!extm30.%LNG%!..." "%check_rpa_space%"
+if not exist "!check_rpa_space!" goto :_space_check_failed
+if /i "!extract_all_rpa!" == "n" (
+    call :elog "%OK%"
+    goto :_space_check_done
+)
+echo "!PYTHONSYST!" !PYOPTS! "!check_rpa_space!" "!WORKDIR!" "!EXTRACTDIR!" "!foundExts!" >> "%UNRENLOG%"
+"!PYTHONSYST!" !PYOPTS! "!check_rpa_space!" "!WORKDIR!" "!EXTRACTDIR!" "!foundExts!" > "%TEMP%\rpaspace.tmp" 2>> "%UNRENLOG%"
+set "SP_STATUS="
+set "SP_DRIVE="
+set "SP_FREE="
+set "SP_TOTAL="
+set "SP_DEL="
+set "SP_MAX="
+set "SP_MAXNAME="
+set "SP_COUNT="
+set "SP_SAMEDRIVE="
+set "SP_FITS_KEEP="
+set "SP_FITS_DEL="
+if exist "%TEMP%\rpaspace.tmp" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%TEMP%\rpaspace.tmp") do set "%%A=%%B"
+    del /f /q "%TEMP%\rpaspace.tmp" %DEBUGREDIR%
+)
+if not defined SP_STATUS goto :_space_check_ok
+if /i "!delrpa!" == "y" goto :_space_check_del_mode
+:: Delete archives is NOT enabled
+if "!SP_FITS_KEEP!" == "1" goto :_space_check_ok
+if "!SP_STATUS!" == "FIT_IF_DEL" goto :_space_fit_if_del
+call :elog "%WARN%"
+call :elog .
+set "_sp_multi="
+if "!SP_SAMEDRIVE!" == "1" if not "!SP_COUNT!" == "1" set "_sp_multi=1"
+if defined _sp_multi (
+    call :elog "%WARN% !extm31.%LNG%! %YEL%!SP_DRIVE!%RES% (!extm32.%LNG%! %YEL%!SP_FREE!%RES%, !extm33.%LNG%! ~%YEL%!SP_TOTAL!%RES% - !extm38.%LNG%! / ~%YEL%!SP_DEL!%RES% - !extm39.%LNG%! %YEL%!SP_MAXNAME!%RES%)."
+) else (
+    call :elog "%WARN% !extm31.%LNG%! %YEL%!SP_DRIVE!%RES% (!extm32.%LNG%! %YEL%!SP_FREE!%RES%, !extm33.%LNG%! ~%YEL%!SP_TOTAL!%RES% - %YEL%!SP_MAXNAME!%RES%)."
+)
+call :choiceEx "         !extm37.%LNG%! !ENTERYN.%LNG%! " "OSJYN" "N" "-1" "-rawMsg"
+set "_sp_ans=n"
+if errorlevel 5 (
+    set "_sp_ans=n"
+) else if errorlevel 1 (
+    set "_sp_ans=y"
+)
+if /i not "!_sp_ans!" == "y" goto :_space_abort
+goto :_space_check_done
+
+:_space_fit_if_del
+call :elog "%WARN%"
+call :elog .
+call :elog "%WARN% !extm31.%LNG%! %YEL%!SP_DRIVE!%RES% (!extm32.%LNG%! %YEL%!SP_FREE!%RES%, !extm33.%LNG%! ~%YEL%!SP_TOTAL!%RES% - !extm38.%LNG%!)."
+call :elog "%INFO% !extm34.%LNG%! ~%YEL%!SP_DEL!%RES% (!extm39.%LNG%! %YEL%!SP_MAXNAME!%RES%), !extm35.%LNG%!"
+call :choiceEx "         !extm36.%LNG%! !ENTERYN.%LNG%! " "OSJYN" "N" "-1" "-rawMsg"
+set "_sp_ans=n"
+if errorlevel 5 (
+    set "_sp_ans=n"
+) else if errorlevel 1 (
+    set "_sp_ans=y"
+)
+if /i "!_sp_ans!" == "y" (
+    set "delrpa=y"
+    call :elog "    %YEL%!extm3.%LNG%!%RES%"
+    goto :_space_check_done
+)
+call :choiceEx "         !extm37.%LNG%! !ENTERYN.%LNG%! " "OSJYN" "N" "-1" "-rawMsg"
+set "_sp_ans=n"
+if errorlevel 5 (
+    set "_sp_ans=n"
+) else if errorlevel 1 (
+    set "_sp_ans=y"
+)
+if /i not "!_sp_ans!" == "y" goto :_space_abort
+goto :_space_check_done
+
+:_space_check_del_mode
+:: Delete archives IS enabled
+if "!SP_FITS_DEL!" == "1" goto :_space_check_ok
+call :elog "%WARN%"
+call :elog .
+if "!SP_SAMEDRIVE!" == "1" (
+    call :elog "%WARN% !extm31.%LNG%! %YEL%!SP_DRIVE!%RES% (!extm32.%LNG%! %YEL%!SP_FREE!%RES%, !extm33.%LNG%! ~%YEL%!SP_DEL!%RES% - !extm39.%LNG%! %YEL%!SP_MAXNAME!%RES%)."
+) else (
+    call :elog "%WARN% !extm31.%LNG%! %YEL%!SP_DRIVE!%RES% (!extm32.%LNG%! %YEL%!SP_FREE!%RES%, !extm33.%LNG%! ~%YEL%!SP_TOTAL!%RES% - !extm38.%LNG%!)."
+)
+call :choiceEx "         !extm37.%LNG%! !ENTERYN.%LNG%! " "OSJYN" "N" "-1" "-rawMsg"
+set "_sp_ans=n"
+if errorlevel 5 (
+    set "_sp_ans=n"
+) else if errorlevel 1 (
+    set "_sp_ans=y"
+)
+if /i not "!_sp_ans!" == "y" goto :_space_abort
+goto :_space_check_done
+
+:_space_abort
+set "_enospc_abort=1"
+call :elog "%NOK%" "%RED%!extm28.%LNG%!%RES%"
+goto :rpa_cleanup
+
+:_space_check_failed
+call :elog "%SKIP%"
+goto :_space_check_done
+
+:_space_check_ok
+call :elog "%OK%"
+:_space_check_done
+
 call :elog .
 :: Creating rpatool and altrpatool from our base64 strings
 {{RPATOOL_COMMENT}}
@@ -397,47 +597,59 @@ for /R "game" %%f in (!rpaPatterns!) do (
             if errorlevel 5 (
                 call :elog "%SKIP%" "!extm18.%LNG%!%RES%"
             ) else (
-                set "elevel=0"
-                if !usealt! EQU 0 (
-                    if "!_use_fast_rpatool!" == "1" (
-                        echo "!PYTHONSYST!" !PYOPTS! "!rpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" >> "%UNRENLOG%"
-                        "!PYTHONSYST!" !PYOPTS! "!rpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" %DEBUGREDIR%
-                    ) else (
-                        echo "!PYTHONGAME!" !PYNOASSERT! "!rpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" >> "%UNRENLOG%"
-                        "!PYTHONGAME!" !PYNOASSERT! "!rpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" %DEBUGREDIR%
-                    )
-                    set "elevel=!errorlevel!"
-                    if !OPTION! NEQ 3 if !elevel! EQU 2 (
-                        set "usealt=1"
-                        call :elog .
-                        call :elog "!extm24.%LNG%!"
-                        call :ensure_altrpatool
-                    )
-                )
-                if !usealt! EQU 1 (
-                    echo "!PYTHONGAME!" !PYNOASSERT! "!altrpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" >> "%UNRENLOG%"
-                    "!PYTHONGAME!" !PYNOASSERT! "!altrpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" %DEBUGREDIR%
-                    set "elevel=!errorlevel!"
-                )
-                if !elevel! NEQ 0 (
-                    call :elog "%NOK%" "!extm19.%LNG%! %YEL%!LOGCHK.%LNG%!%RES%"
+                set "_skip_this_rpa="
+                if exist "!check_rpa_space!" call :check_single_rpa_space
+                if defined _skip_this_rpa (
+                    call :elog "%SKIP%" "!extm18.%LNG%!%RES%"
                 ) else (
-                    call :elog "%OK%" "!extm20.%LNG%!%RES%"
-                    if "!delrpa!" == "y" (
-                        call :elog -n "%EMPTY%" "!extm21.%LNG%!%RES%"
-                        echo del /f /q "!rpafile!" >> "%UNRENLOG%"
-                        del /f /q "!rpafile!" %DEBUGREDIR%
-                        call :elog "%OK%"
+                    set "elevel=0"
+                    if !usealt! EQU 0 (
+                        if "!_use_fast_rpatool!" == "1" (
+                            echo "!PYTHONSYST!" !PYOPTS! "!rpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" >> "%UNRENLOG%"
+                            "!PYTHONSYST!" !PYOPTS! "!rpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" %DEBUGREDIR%
+                        ) else (
+                            echo "!PYTHONGAME!" !PYNOASSERT! "!rpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" >> "%UNRENLOG%"
+                            "!PYTHONGAME!" !PYNOASSERT! "!rpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" %DEBUGREDIR%
+                        )
+                        set "elevel=!errorlevel!"
+                        if !OPTION! NEQ 3 if !elevel! EQU 2 (
+                            set "usealt=1"
+                            call :elog .
+                            call :elog "!extm24.%LNG%!"
+                            call :ensure_altrpatool
+                        )
+                    )
+                    if !usealt! EQU 1 (
+                        echo "!PYTHONGAME!" !PYNOASSERT! "!altrpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" >> "%UNRENLOG%"
+                        "!PYTHONGAME!" !PYNOASSERT! "!altrpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" %DEBUGREDIR%
+                        set "elevel=!errorlevel!"
+                    )
+                    if !elevel! EQU 28 (
+                        set "_enospc_abort=1"
+                        set "_enospc_pause=1"
+                        call :elog "%NOK%" "!extm19.%LNG%! %RED%!extm28.%LNG%!%RES%"
+                        goto :rpa_cleanup
+                    )
+                    if !elevel! NEQ 0 (
+                        call :elog "%NOK%" "!extm19.%LNG%! %YEL%!LOGCHK.%LNG%!%RES%"
                     ) else (
-                        if not exist "!rpafile!.org" (
-                            if %NOBACKUP% EQU 0 (
-                                call :elog -n "%EMPTY%" "!extm22.%LNG%!%RES%"
-                                echo move /y "!rpafile!" "!rpafile!.org" >> "%UNRENLOG%"
-                                move /y "!rpafile!" "!rpafile!.org" %DEBUGREDIR%
-                                if !errorlevel! NEQ 0 (
-                                    call :elog "%NOK%" "%YEL%!LOGCHK.%LNG%!%RES%"
-                                ) else (
-                                    call :elog "%OK%"
+                        call :elog "%OK%" "!extm20.%LNG%!%RES%"
+                        if "!delrpa!" == "y" (
+                            call :elog -n "%EMPTY%" "!extm21.%LNG%!%RES%"
+                            echo del /f /q "!rpafile!" >> "%UNRENLOG%"
+                            del /f /q "!rpafile!" %DEBUGREDIR%
+                            call :elog "%OK%"
+                        ) else (
+                            if not exist "!rpafile!.org" (
+                                if %NOBACKUP% EQU 0 (
+                                    call :elog -n "%EMPTY%" "!extm22.%LNG%!%RES%"
+                                    echo move /y "!rpafile!" "!rpafile!.org" >> "%UNRENLOG%"
+                                    move /y "!rpafile!" "!rpafile!.org" %DEBUGREDIR%
+                                    if !errorlevel! NEQ 0 (
+                                        call :elog "%NOK%" "%YEL%!LOGCHK.%LNG%!%RES%"
+                                    ) else (
+                                        call :elog "%OK%"
+                                    )
                                 )
                             )
                         )
@@ -469,6 +681,12 @@ for /R "game" %%f in (!rpaPatterns!) do (
                 echo "!PYTHONGAME!" !PYNOASSERT! "!altrpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" >> "%UNRENLOG%"
                 "!PYTHONGAME!" !PYNOASSERT! "!altrpatool!" -o "!EXTRACTDIR!" -x "!rpafile!" %DEBUGREDIR%
                 set "elevel=!errorlevel!"
+            )
+            if !elevel! EQU 28 (
+                set "_enospc_abort=1"
+                set "_enospc_pause=1"
+                call :elog "%NOK%" "%RED%!extm28.%LNG%!%RES%"
+                goto :rpa_cleanup
             )
             if !elevel! NEQ 0 (
                 call :elog "%NOK%" "%YEL%!LOGCHK.%LNG%!%RES%"
@@ -527,6 +745,11 @@ if not "%detect_rpa_ext%" == "" if exist "%detect_rpa_ext%" (
     del /f /q "%detect_rpa_ext%" %DEBUGREDIR%
     set /a error=!error!+!errorlevel!
 )
+if defined check_rpa_space if exist "!check_rpa_space!" (
+    echo del /f /q "!check_rpa_space!" >> "%UNRENLOG%"
+    del /f /q "!check_rpa_space!" %DEBUGREDIR%
+    set /a error=!error!+!errorlevel!
+)
 
 if !error! NEQ 0 (
     call :elog "%NOK%" "!LOGCHK.%LNG%!"
@@ -534,8 +757,42 @@ if !error! NEQ 0 (
     call :elog "%OK%"
 )
 
+if not defined _enospc_abort goto :_rpa_post_check
+if not defined _enospc_pause (
+    timeout /T 2 >nul
+    goto :eof
+)
+call :elog .
+    pause>nul|set /p=".      !extm29.%LNG%!..."
+    echo.
+    goto :eof
+:_rpa_post_check
 if "%OPTION%" == "5" call :decompile
 if "%OPTION%" == "6" call :decompile
+goto :eof
+
+:check_single_rpa_space
+echo "!PYTHONSYST!" !PYOPTS! "!check_rpa_space!" "!WORKDIR!" "!EXTRACTDIR!" --file "!rpafile!" >> "%UNRENLOG%"
+"!PYTHONSYST!" !PYOPTS! "!check_rpa_space!" "!WORKDIR!" "!EXTRACTDIR!" --file "!rpafile!" > "%TEMP%\rpaspace.tmp" 2>> "%UNRENLOG%"
+set "SP_STATUS="
+set "SP_DRIVE="
+set "SP_FREE="
+set "SP_NEED="
+set "SP_MAXNAME="
+if exist "%TEMP%\rpaspace.tmp" (
+    for /f "usebackq tokens=1,* delims==" %%A in ("%TEMP%\rpaspace.tmp") do set "%%A=%%B"
+    del /f /q "%TEMP%\rpaspace.tmp" %DEBUGREDIR%
+)
+if not "!SP_STATUS!" == "LOW_SPACE" goto :eof
+call :elog "%WARN% !extm31.%LNG%! %YEL%!SP_DRIVE!%RES% (!extm32.%LNG%! %YEL%!SP_FREE!%RES%, !extm33.%LNG%! ~%YEL%!SP_NEED!%RES% - %YEL%!SP_MAXNAME!%RES%)."
+call :choiceEx "         !extm37.%LNG%! !ENTERYN.%LNG%! " "OSJYN" "N" "-1" "-rawMsg"
+set "_sp_ans=n"
+if errorlevel 5 (
+    set "_sp_ans=n"
+) else if errorlevel 1 (
+    set "_sp_ans=y"
+)
+if /i not "!_sp_ans!" == "y" set "_skip_this_rpa=1"
 goto :eof
 
 :ensure_altrpatool

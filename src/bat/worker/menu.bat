@@ -451,6 +451,10 @@ for /L %%I in (0,1,15) do (
         if /i "!LABEL!"=="exitn" goto :exitn
         call :!LABEL!
         set "MDEFS2=x"
+        if defined _enospc_abort (
+            set "_enospc_abort="
+            goto :menu
+        )
     )
 )
 

@@ -15,6 +15,7 @@ test.txt
 /deobfuscate.py
 /detect_renpy_version.py
 /detect_rpa_ext.py
+/check_rpa_space.py
 /wos_decrypt_all.py
 /find_sl.py
 

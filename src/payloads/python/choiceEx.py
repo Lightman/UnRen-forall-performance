@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import os
 import sys
 import time
 import msvcrt
@@ -45,23 +46,61 @@ else:
 sys.stdout.write(display)
 sys.stdout.flush()
 
-end = time.time() + timeout
 result = default
 
-while time.time() < end:
-    if msvcrt.kbhit():
-        key = msvcrt.getwch()
-        if key in (u'\x00', u'\xe0'):
-            if msvcrt.kbhit():
+if timeout < 0:
+    if sys.stdin is not None and sys.stdin.isatty():
+        while msvcrt.kbhit():
+            k = msvcrt.getwch()
+            if k in (u'\x00', u'\xe0') and msvcrt.kbhit():
                 msvcrt.getwch()
-            continue
-        if key == u"\r":  # Enter
-            break
-        key = key.upper()
-        if key in choices:
-            result = key
-            break
-    time.sleep(0.05)
+        while True:
+            key = msvcrt.getwch()
+            if key in (u'\x00', u'\xe0'):
+                msvcrt.getwch()
+                continue
+            if key in (u'\r', u'\x03'):
+                break
+            key = key.upper()
+            if key in choices:
+                result = key
+                break
+    else:
+        buf = bytearray()
+        try:
+            fd = sys.stdin.fileno()
+            while True:
+                b = os.read(fd, 1)
+                if not b or b == b'\n':
+                    break
+                buf.extend(b)
+        except Exception:
+            try:
+                raw = sys.stdin.readline() if sys.stdin is not None else ''
+                if raw:
+                    buf.extend(raw if isinstance(raw, bytes) else raw.encode('utf-8'))
+            except Exception:
+                pass
+        if buf:
+            ans = bytes(buf).decode('utf-8', 'replace').strip().upper()
+            if ans and ans[0] in choices:
+                result = ans[0]
+else:
+    end = time.time() + timeout
+    while time.time() < end:
+        if msvcrt.kbhit():
+            key = msvcrt.getwch()
+            if key in (u'\x00', u'\xe0'):
+                if msvcrt.kbhit():
+                    msvcrt.getwch()
+                continue
+            if key == u"\r":  # Enter
+                break
+            key = key.upper()
+            if key in choices:
+                result = key
+                break
+        time.sleep(0.05)
 
 sys.stdout.write(result)
 sys.stdout.write("\n")

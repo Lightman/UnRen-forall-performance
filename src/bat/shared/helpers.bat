@@ -45,7 +45,7 @@ endlocal
 :choiceEx
 setlocal enabledelayedexpansion
 set "choiceEx=%TEMP%\choiceEx.py"
-if not exist "%choiceEx%" if not defined ALREADYCREATED (
+if not defined ALREADYCREATED (
     >"%choiceEx%.b64" (
 {{B64:python/choiceEx.py|        }}
     )
